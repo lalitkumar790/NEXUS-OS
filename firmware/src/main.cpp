@@ -71,6 +71,7 @@ void setup(){
   if(lastMessage && millis()-lastMessage<1500){server.send(429,"text/plain","Try again shortly");return;}
   if(!runtime.message(msg.c_str())){server.send(409,"text/plain","Chat not active");return;}String name=server.arg("name");name.trim();if(!name.length())name="Guest";name=name.substring(0,16);name.replace("\n"," ");name.replace("\r"," ");msg.replace("\n"," ");msg.replace("\r"," ");addChat(name.c_str(),msg.c_str());lastMessage=millis();render();server.send(200,"text/plain","Delivered to room");
  });
+ server.on("/api/sdk",HTTP_GET,[](){server.sendHeader("Cache-Control","no-store");server.send(200,"application/json","{\"version\":1,\"package_format\":\"html-nex\",\"execution\":\"sandboxed-browser\",\"hardware_access\":false,\"network_access\":false,\"max_package_bytes\":32768}");});
  server.on("/api/diagnostics",HTTP_GET,[](){
  char out[400];snprintf(out,sizeof(out),"{\"uptime_ms\":%lu,\"heap_bytes\":%u,\"flash_bytes\":%u,\"sketch_bytes\":%u,\"free_sketch_bytes\":%u,\"oled\":%s,\"keypad\":%s,\"filesystem\":%s,\"guests\":%u,\"queued_events\":%u,\"dropped_events\":%lu,\"tasks\":%u}",(unsigned long)millis(),unsigned(ESP.getFreeHeap()),unsigned(ESP.getFlashChipRealSize()),unsigned(ESP.getSketchSize()),unsigned(ESP.getFreeSketchSpace()),screen?"true":"false",keypadReady?"true":"false",fsReady?"true":"false",unsigned(WiFi.softAPgetStationNum()),unsigned(events.size()),(unsigned long)events.lost(),unsigned(scheduler.size()));
  server.sendHeader("Cache-Control","no-store");server.send(200,"application/json",out);
