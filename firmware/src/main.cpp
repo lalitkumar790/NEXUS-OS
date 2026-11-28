@@ -1,6 +1,8 @@
 #include <Arduino.h>
 #include "runtime.h"
 #include "events.h"
+#include "scheduler.h"
+Scheduler scheduler;
 EventQueue events;
 #include "keypad.h"
 NexusKeypad keypad;
@@ -68,6 +70,6 @@ void setup(){
  });
  server.on("/api/vote",HTTP_POST,[](){String v=server.arg("choice");if((v!="0"&&v!="1")||!runtime.vote(v=="1"?1:0)){server.send(400,"text/plain","Invalid vote or poll inactive");return;}server.send(200,"text/plain","OK");});
  server.onNotFound([](){if(server.method()==HTTP_GET){server.sendHeader("Location","http://192.168.4.1/");server.send(302);}else server.send(404,"text/plain","Not found");});
- setupChat();setupPackages();server.begin();render();
+ setupChat();setupPackages();server.begin();scheduler.add(render,1000,millis());render();
 }
-void loop(){if(keypadReady){char k=keypad.poll(millis());if(k)events.push({Event::Key,uint8_t(k)});}if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else events.push({Event::Key,uint8_t(k)});}Event e;for(unsigned i=0;i<4&&events.pop(e);++i){if(e.kind==Event::Key)handleKey(char(e.value));}dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
+void loop(){if(keypadReady){char k=keypad.poll(millis());if(k)events.push({Event::Key,uint8_t(k)});}if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else events.push({Event::Key,uint8_t(k)});}Event e;for(unsigned i=0;i<4&&events.pop(e);++i){if(e.kind==Event::Key)handleKey(char(e.value));}dns.processNextRequest();server.handleClient();scheduler.run(millis());yield();}
