@@ -1,0 +1,39 @@
+#include <Arduino.h>
+#include <ESP8266WiFi.h>
+#include <ESP8266WebServer.h>
+#include <DNSServer.h>
+#include <LittleFS.h>
+#include <Wire.h>
+#include <Adafruit_SSD1306.h>
+ESP8266WebServer server(80);
+DNSServer dns;
+Adafruit_SSD1306 oled(128,64,&Wire,-1);
+bool screen=false;
+String inbox;
+unsigned long lastMessage=0;
+const char portal[] PROGMEM = R"HTML(<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS</title><style>body{background:#101525;color:#eee;font:18px system-ui;padding:24px}input,button{padding:12px;max-width:90%}</style><h1>NEXUS</h1><p>Offline local room. Messages are not private.</p><form action="/message" method="post"><input name="text" maxlength="96" required placeholder="Say something"><button>Send to host</button></form>)HTML";
+void render(){
+ if(!screen)return;
+ oled.clearDisplay();oled.setCursor(0,0);oled.println(F("NEXUS OS 0.1"));
+ oled.print(F("Guests: "));oled.println(WiFi.softAPgetStationNum());
+ oled.println(F("Ghost Chat"));oled.println(inbox);oled.display();
+}
+void setup(){
+ Serial.begin(115200);Wire.begin(4,5);
+ screen=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);
+ if(screen){oled.setTextSize(1);oled.setTextColor(SSD1306_WHITE);}
+ LittleFSConfig cfg;cfg.setAutoFormat(false);LittleFS.setConfig(cfg);LittleFS.begin();
+ WiFi.mode(WIFI_AP);WiFi.softAP("NEXUS",nullptr,1,false,5);
+ dns.start(53,"*",WiFi.softAPIP());
+ auto home=[](){server.send_P(200,"text/html",portal);};
+ server.on("/",HTTP_GET,home);
+ server.on("/message",HTTP_POST,[](){
+  String msg=server.arg("text");msg.trim();
+  if(!msg.length()||msg.length()>96){server.send(400,"text/plain","Invalid message");return;}
+  if(lastMessage && millis()-lastMessage<1500){server.send(429,"text/plain","Try again shortly");return;}
+  lastMessage=millis();inbox=msg;render();server.send(200,"text/plain","Delivered to host");
+ });
+ server.onNotFound([](){if(server.method()==HTTP_GET){server.sendHeader("Location","http://192.168.4.1/");server.send(302);}else server.send(404,"text/plain","Not found");});
+ server.begin();render();
+}
+void loop(){dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
