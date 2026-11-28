@@ -14,7 +14,8 @@ Runtime runtime;
 bool fsReady=false;
 unsigned long lastMessage=0;
 #include "packages.h"
-const char portal[] PROGMEM = R"HTML(<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS</title><style>body{background:#101525;color:#eee;font:18px system-ui;padding:24px}input,button{padding:12px;max-width:90%}</style><h1>NEXUS</h1><a href='/apps'>Installed apps</a><p>Host selects app using serial keys 1/2/3/D during development.</p><a href="/api/status">Device status</a><form action="/api/vote" method="post"><button name="choice" value="0">Chai</button><button name="choice" value="1">Coffee</button></form><p>Offline local room. Messages are not private.</p><form action="/message" method="post"><input name="text" maxlength="96" required placeholder="Say something"><button>Send to host</button></form>)HTML";
+#include "chat.h"
+const char portal[] PROGMEM = R"HTML(<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS</title><style>body{background:#101525;color:#eee;font:18px system-ui;padding:24px}input,button{padding:12px;max-width:90%}</style><h1>NEXUS</h1><a href='/chat'>Ghost Chat</a> | <a href='/apps'>Installed apps</a><p>Host selects app using serial keys 1/2/3/D during development.</p><a href="/api/status">Device status</a><form action="/api/vote" method="post"><button name="choice" value="0">Chai</button><button name="choice" value="1">Coffee</button></form><p>Offline local room. Messages are not private.</p><form action="/message" method="post"><input name="text" maxlength="96" required placeholder="Say something"><button>Send to host</button></form>)HTML";
 void render(){
  if(!screen)return;
  oled.clearDisplay();oled.setCursor(0,0);oled.println(F("NEXUS OS 0.3"));
@@ -34,7 +35,7 @@ void setup(){
   String msg=server.arg("text");msg.trim();
   if(!msg.length()||msg.length()>96){server.send(400,"text/plain","Invalid message");return;}
   if(lastMessage && millis()-lastMessage<1500){server.send(429,"text/plain","Try again shortly");return;}
-  if(!runtime.message(msg.c_str())){server.send(409,"text/plain","Chat not active");return;}lastMessage=millis();render();server.send(200,"text/plain","Delivered to host");
+  if(!runtime.message(msg.c_str())){server.send(409,"text/plain","Chat not active");return;}String name=server.arg("name");name.trim();if(!name.length())name="Guest";name=name.substring(0,16);name.replace("\n"," ");name.replace("\r"," ");msg.replace("\n"," ");msg.replace("\r"," ");addChat(name.c_str(),msg.c_str());lastMessage=millis();render();server.send(200,"text/plain","Delivered to room");
  });
  server.on("/api/status",HTTP_GET,[](){
  char out[180];snprintf(out,sizeof(out),"{\"version\":\"0.3\",\"active\":%u,\"guests\":%u,\"heap\":%u,\"fs\":%s,\"votes\":[%u,%u],\"color\":%u}",unsigned(runtime.active),unsigned(WiFi.softAPgetStationNum()),unsigned(ESP.getFreeHeap()),fsReady?"true":"false",unsigned(runtime.votes[0]),unsigned(runtime.votes[1]),unsigned(runtime.color));
@@ -42,6 +43,6 @@ void setup(){
  });
  server.on("/api/vote",HTTP_POST,[](){String v=server.arg("choice");if((v!="0"&&v!="1")||!runtime.vote(v=="1"?1:0)){server.send(400,"text/plain","Invalid vote or poll inactive");return;}server.send(200,"text/plain","OK");});
  server.onNotFound([](){if(server.method()==HTTP_GET){server.sendHeader("Location","http://192.168.4.1/");server.send(302);}else server.send(404,"text/plain","Not found");});
- setupPackages();server.begin();render();
+ setupChat();setupPackages();server.begin();render();
 }
 void loop(){if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else runtime.key(k);render();}dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
