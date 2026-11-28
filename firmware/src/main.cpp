@@ -18,12 +18,32 @@ bool fsReady=false;
 unsigned long lastMessage=0;
 #include "packages.h"
 #include "chat.h"
+#include "compose.h"
+Composer composer;
+bool composing=false;
+unsigned historyOffset=0;
 const char portal[] PROGMEM = R"HTML(<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS</title><style>body{background:#101525;color:#eee;font:18px system-ui;padding:24px}input,button{padding:12px;max-width:90%}</style><h1>NEXUS</h1><a href='/chat'>Ghost Chat</a> | <a href='/apps'>Installed apps</a><p>Host selects app using serial keys 1/2/3/D during development.</p><a href="/api/status">Device status</a><form action="/api/vote" method="post"><button name="choice" value="0">Chai</button><button name="choice" value="1">Coffee</button></form><p>Offline local room. Messages are not private.</p><form action="/message" method="post"><input name="text" maxlength="96" required placeholder="Say something"><button>Send to host</button></form>)HTML";
 void render(){
  if(!screen)return;
- oled.clearDisplay();oled.setCursor(0,0);oled.println(F("NEXUS OS 0.3"));
+ oled.clearDisplay();oled.setCursor(0,0);oled.println(F("NEXUS OS 0.7"));
  oled.print(F("Guests: "));oled.println(WiFi.softAPgetStationNum());
- switch(runtime.active){case Runtime::Home:oled.println(F("1 Chat  2 Poll"));oled.println(F("3 Matrix"));break;case Runtime::Chat:oled.println(F("Ghost Chat"));oled.println(runtime.inbox);break;case Runtime::Poll:oled.printf("Chai %u Coffee %u\n",runtime.votes[0],runtime.votes[1]);break;case Runtime::Matrix:oled.printf("Matrix color %u\n",runtime.color);break;}oled.display();
+ switch(runtime.active){case Runtime::Home:oled.println(F("1 Chat  2 Poll"));oled.println(F("3 Matrix"));break;case Runtime::Chat:if(composing){oled.println(F("Compose #send *exit"));oled.println(composer.text+(composer.len>63?composer.len-63:0));}
+ else {oled.println(F("Chat A/B C:reply"));if(chatCount){unsigned offset=historyOffset<chatCount?historyOffset:chatCount-1;auto &line=chatLines[(chatNext+11-offset)%12];oled.println(line.name);oled.println(line.text);}else oled.println(F("No messages"));}break;case Runtime::Poll:oled.printf("Chai %u Coffee %u\n",runtime.votes[0],runtime.votes[1]);break;case Runtime::Matrix:oled.printf("Matrix color %u\n",runtime.color);break;}oled.display();
+}
+void handleKey(char k){
+ if(runtime.active==Runtime::Chat){
+ if(composing){
+ if(k=='#'){if(composer.len){addChat("Host",composer.text);composer.clear();composing=false;historyOffset=0;}}
+ else if(k=='*'){composer.clear();composing=false;}
+ else if(k=='D')composer.erase();
+ else if(k=='C')composer.commit();
+ else composer.key(k,millis());
+ }else if(k=='C'){composer.clear();composing=true;}
+ else if(k=='A'){if(historyOffset+1<chatCount)++historyOffset;}
+ else if(k=='B'){if(historyOffset)--historyOffset;}
+ else {runtime.key(k);historyOffset=0;}
+ }else runtime.key(k);
+ render();
 }
 void setup(){
  Serial.begin(115200);Wire.begin(4,5);keypadReady=keypad.begin();
@@ -41,11 +61,11 @@ void setup(){
   if(!runtime.message(msg.c_str())){server.send(409,"text/plain","Chat not active");return;}String name=server.arg("name");name.trim();if(!name.length())name="Guest";name=name.substring(0,16);name.replace("\n"," ");name.replace("\r"," ");msg.replace("\n"," ");msg.replace("\r"," ");addChat(name.c_str(),msg.c_str());lastMessage=millis();render();server.send(200,"text/plain","Delivered to room");
  });
  server.on("/api/status",HTTP_GET,[](){
- char out[180];snprintf(out,sizeof(out),"{\"version\":\"0.3\",\"active\":%u,\"guests\":%u,\"heap\":%u,\"fs\":%s,\"votes\":[%u,%u],\"color\":%u}",unsigned(runtime.active),unsigned(WiFi.softAPgetStationNum()),unsigned(ESP.getFreeHeap()),fsReady?"true":"false",unsigned(runtime.votes[0]),unsigned(runtime.votes[1]),unsigned(runtime.color));
+ char out[180];snprintf(out,sizeof(out),"{\"version\":\"0.7\",\"active\":%u,\"guests\":%u,\"heap\":%u,\"fs\":%s,\"votes\":[%u,%u],\"color\":%u}",unsigned(runtime.active),unsigned(WiFi.softAPgetStationNum()),unsigned(ESP.getFreeHeap()),fsReady?"true":"false",unsigned(runtime.votes[0]),unsigned(runtime.votes[1]),unsigned(runtime.color));
  server.send(200,"application/json",out);
  });
  server.on("/api/vote",HTTP_POST,[](){String v=server.arg("choice");if((v!="0"&&v!="1")||!runtime.vote(v=="1"?1:0)){server.send(400,"text/plain","Invalid vote or poll inactive");return;}server.send(200,"text/plain","OK");});
  server.onNotFound([](){if(server.method()==HTTP_GET){server.sendHeader("Location","http://192.168.4.1/");server.send(302);}else server.send(404,"text/plain","Not found");});
  setupChat();setupPackages();server.begin();render();
 }
-void loop(){if(keypadReady){char k=keypad.poll(millis());if(k){runtime.key(k);render();}}if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else runtime.key(k);render();}dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
+void loop(){if(keypadReady){char k=keypad.poll(millis());if(k)handleKey(k);}if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else handleKey(k);}dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
