@@ -1,5 +1,8 @@
 #include <Arduino.h>
 #include "runtime.h"
+#include "keypad.h"
+NexusKeypad keypad;
+bool keypadReady=false;
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 #include <DNSServer.h>
@@ -23,7 +26,7 @@ void render(){
  switch(runtime.active){case Runtime::Home:oled.println(F("1 Chat  2 Poll"));oled.println(F("3 Matrix"));break;case Runtime::Chat:oled.println(F("Ghost Chat"));oled.println(runtime.inbox);break;case Runtime::Poll:oled.printf("Chai %u Coffee %u\n",runtime.votes[0],runtime.votes[1]);break;case Runtime::Matrix:oled.printf("Matrix color %u\n",runtime.color);break;}oled.display();
 }
 void setup(){
- Serial.begin(115200);Wire.begin(4,5);
+ Serial.begin(115200);Wire.begin(4,5);keypadReady=keypad.begin();
  screen=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);
  if(screen){oled.setTextSize(1);oled.setTextColor(SSD1306_WHITE);}
  LittleFSConfig cfg;cfg.setAutoFormat(false);LittleFS.setConfig(cfg);fsReady=LittleFS.begin();
@@ -45,4 +48,4 @@ void setup(){
  server.onNotFound([](){if(server.method()==HTTP_GET){server.sendHeader("Location","http://192.168.4.1/");server.send(302);}else server.send(404,"text/plain","Not found");});
  setupChat();setupPackages();server.begin();render();
 }
-void loop(){if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else runtime.key(k);render();}dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
+void loop(){if(keypadReady){char k=keypad.poll(millis());if(k){runtime.key(k);render();}}if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else runtime.key(k);render();}dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
