@@ -1,5 +1,7 @@
 #include <Arduino.h>
 #include "runtime.h"
+#include "events.h"
+EventQueue events;
 #include "keypad.h"
 NexusKeypad keypad;
 bool keypadReady=false;
@@ -68,4 +70,4 @@ void setup(){
  server.onNotFound([](){if(server.method()==HTTP_GET){server.sendHeader("Location","http://192.168.4.1/");server.send(302);}else server.send(404,"text/plain","Not found");});
  setupChat();setupPackages();server.begin();render();
 }
-void loop(){if(keypadReady){char k=keypad.poll(millis());if(k)handleKey(k);}if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else handleKey(k);}dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
+void loop(){if(keypadReady){char k=keypad.poll(millis());if(k)events.push({Event::Key,uint8_t(k)});}if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else events.push({Event::Key,uint8_t(k)});}Event e;for(unsigned i=0;i<4&&events.pop(e);++i){if(e.kind==Event::Key)handleKey(char(e.value));}dns.processNextRequest();server.handleClient();static unsigned long last=0;if(millis()-last>1000){last=millis();render();}yield();}
