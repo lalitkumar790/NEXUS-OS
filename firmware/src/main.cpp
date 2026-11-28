@@ -26,15 +26,20 @@ unsigned long lastMessage=0;
 Composer composer;
 bool composing=false;
 unsigned historyOffset=0;
+uint32_t lastActivity=0;
+bool displayAwake=true;
+void activity(){lastActivity=millis();if(screen&&!displayAwake){oled.ssd1306_command(SSD1306_DISPLAYON);displayAwake=true;}}
+void powerTick(){if(screen&&displayAwake&&millis()-lastActivity>=60000){oled.ssd1306_command(SSD1306_DISPLAYOFF);displayAwake=false;}}
 const char portal[] PROGMEM = R"HTML(<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS</title><style>body{background:#101525;color:#eee;font:18px system-ui;padding:24px}input,button{padding:12px;max-width:90%}</style><h1>NEXUS</h1><a href='/chat'>Ghost Chat</a> | <a href='/apps'>Installed apps</a><p>Host selects app using serial keys 1/2/3/D during development.</p><a href="/api/status">Device status</a> | <a href="/api/diagnostics">Diagnostics</a><form action="/api/vote" method="post"><button name="choice" value="0">Chai</button><button name="choice" value="1">Coffee</button></form><p>Offline local room. Messages are not private.</p><form action="/message" method="post"><input name="text" maxlength="96" required placeholder="Say something"><button>Send to host</button></form>)HTML";
 void render(){
- if(!screen)return;
+ if(!screen||!displayAwake)return;
  oled.clearDisplay();oled.setCursor(0,0);oled.println(F("NEXUS OS 0.7"));
  oled.print(F("Guests: "));oled.println(WiFi.softAPgetStationNum());
  switch(runtime.active){case Runtime::Home:oled.println(F("1 Chat  2 Poll"));oled.println(F("3 Matrix"));break;case Runtime::Chat:if(composing){oled.println(F("Compose #send *exit"));oled.println(composer.text+(composer.len>63?composer.len-63:0));}
  else {oled.println(F("Chat A/B C:reply"));if(chatCount){unsigned offset=historyOffset<chatCount?historyOffset:chatCount-1;auto &line=chatLines[(chatNext+11-offset)%12];oled.println(line.name);oled.println(line.text);}else oled.println(F("No messages"));}break;case Runtime::Poll:oled.printf("Chai %u Coffee %u\n",runtime.votes[0],runtime.votes[1]);break;case Runtime::Matrix:oled.printf("Matrix color %u\n",runtime.color);break;}oled.display();
 }
 void handleKey(char k){
+ activity();
  if(runtime.active==Runtime::Chat){
  if(composing){
  if(k=='#'){if(composer.len){addChat("Host",composer.text);composer.clear();composing=false;historyOffset=0;}}
@@ -74,6 +79,6 @@ void setup(){
  });
  server.on("/api/vote",HTTP_POST,[](){String v=server.arg("choice");if((v!="0"&&v!="1")||!runtime.vote(v=="1"?1:0)){server.send(400,"text/plain","Invalid vote or poll inactive");return;}server.send(200,"text/plain","OK");});
  server.onNotFound([](){if(server.method()==HTTP_GET){server.sendHeader("Location","http://192.168.4.1/");server.send(302);}else server.send(404,"text/plain","Not found");});
- setupChat();setupPackages();server.begin();scheduler.add(render,1000,millis());render();
+ setupChat();setupPackages();server.begin();scheduler.add(render,1000,millis());scheduler.add(powerTick,1000,millis());activity();render();
 }
 void loop(){if(keypadReady){char k=keypad.poll(millis());if(k)events.push({Event::Key,uint8_t(k)});}if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else events.push({Event::Key,uint8_t(k)});}Event e;for(unsigned i=0;i<4&&events.pop(e);++i){if(e.kind==Event::Key)handleKey(char(e.value));}dns.processNextRequest();server.handleClient();scheduler.run(millis());yield();}
