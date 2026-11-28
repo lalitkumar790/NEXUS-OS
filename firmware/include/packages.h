@@ -15,7 +15,7 @@ static void openInstall(){
 }
 static bool authorized(){return token.length()&&millis()-installStart<60000&&server.header("X-Nexus-Token")==token;}
 static void setupPackages(){
- static const char* headers[]={"X-Nexus-Token"};server.collectHeaders(headers,1);
+ server.collectHeaders("X-Nexus-Token");
  server.on("/apps",HTTP_GET,[](){
  if(!fsReady){server.send(503,"text/plain","Filesystem unavailable");return;}
  String html=F("<!doctype html><meta name=viewport content='width=device-width'><h1>NEXUS apps</h1>");
