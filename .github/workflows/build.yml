@@ -1,0 +1,13 @@
+name: ESP8266 checks
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: g++ -std=c++11 -Wall -Wextra tests/runtime.cpp -o /tmp/runtime && /tmp/runtime
+      - run: pip install platformio
+      - run: pio run -d firmware
