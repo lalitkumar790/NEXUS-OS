@@ -16,10 +16,10 @@ static void openInstall(){
 }
 static bool authorized(){return WiFi.softAPgetStationNum()<=1&&token.length()&&millis()-installStart<60000&&server.header("X-Nexus-Token")==token;}
 static unsigned packageCount(){
- unsigned count=0;Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();if(n.endsWith(".nex")||n.endsWith(".nex.bak"))++count;}return count;
+ unsigned count=0;Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();if(n.endsWith(".nex"))++count;else if(n.endsWith(".nex.bak")){String p="/apps/"+n.substring(n.lastIndexOf('/')+1,n.length()-4);if(!LittleFS.exists(p))++count;}}return count;
 }
 static void setupPackages(){
- if(fsReady){LittleFS.remove("/incoming.tmp");Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();if(!n.startsWith("/"))n="/apps/"+n;if(n.endsWith(".nex.bak")){String p=n.substring(0,n.length()-4);if(!LittleFS.exists(p))LittleFS.rename(n,p);}}}
+ if(fsReady){LittleFS.remove("/incoming.tmp");Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();n="/apps/"+n.substring(n.lastIndexOf('/')+1);if(n.endsWith(".nex.bak")){String p=n.substring(0,n.length()-4);if(!LittleFS.exists(p))LittleFS.rename(n,p);}}}
  server.on("/remove",HTTP_POST,[](){
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
  String p="/apps/"+id+".nex";bool ok=(!LittleFS.exists(p+".bak")||LittleFS.remove(p+".bak"))&&(!LittleFS.exists(p)||LittleFS.remove(p));if(ok)token="";server.send(ok?200:500,"text/plain",ok?"Removed":"Remove failed");
@@ -68,7 +68,7 @@ static void setupPackages(){
  }
  }else complete=LittleFS.rename("/incoming.tmp",target);
  }
- if(!complete&&accepted)LittleFS.remove("/incoming.tmp");accepted=false;
+ if(!complete)LittleFS.remove("/incoming.tmp");else token="";accepted=false;
  }else if(u.status==UPLOAD_FILE_ABORTED){if(incoming)incoming.close();if(accepted)LittleFS.remove("/incoming.tmp");accepted=false;complete=false;}
  });
 }
