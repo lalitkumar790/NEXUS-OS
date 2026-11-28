@@ -1,0 +1,3 @@
+# NEXUS security model
+
+The AP defaults to a generated 16-character hexadecimal WPA2 password, printed on the local serial console and persisted in LittleFS when available. Without storage the password changes on reboot. Share it only with trusted guests. Captive portal discovery remains available after joining the AP. The portal uses HTTP: WPA2 is not end-to-end transport security, and shared credentials do not establish individual identity. Package administration requires a short-lived serial-issued token, at most one connected station, and can be revoked locally with X. This is not sufficient for hostile multi-user environments. Signed OTA, key provisioning and recovery must be independently validated before release. Never put private signing keys in the repository.
