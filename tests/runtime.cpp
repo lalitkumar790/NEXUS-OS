@@ -1,3 +1,12 @@
 #include "../firmware/include/runtime.h"
+#include "../firmware/include/compose.h"
 #include <assert.h>
-int main(){Runtime r;assert(!r.message("hello"));r.key('1');assert(r.message("hello"));assert(!strcmp(r.inbox,"hello"));r.key('2');assert(r.vote(0));assert(!r.vote(2));r.key('3');r.key('A');assert(r.color==1);r.key('D');assert(r.active==Runtime::Home);}
+int main(){
+ Runtime r;size_t n=0;auto entries=Runtime::registry(n);assert(n==4);assert(entries[0].id==Runtime::Home);
+ assert(!r.message("hello"));assert(!r.launch(static_cast<Runtime::App>(99)));assert(r.transitions==0);
+ r.key('1');assert(r.transitions==1);r.key('1');assert(r.transitions==1);assert(r.message("hello"));assert(!strcmp(r.inbox,"hello"));
+ r.key('2');assert(r.vote(0));assert(!r.vote(2));r.votes[0]=65535;assert(!r.vote(0));
+ r.key('3');r.key('A');assert(r.color==1);r.key('D');assert(r.active==Runtime::Home);assert(r.transitions==4);
+ Composer c;c.key('2',100);c.key('2',200);assert(!strcmp(c.text,"B"));c.key('2',1100);assert(!strcmp(c.text,"BA"));c.commit();c.key('2',1200);assert(!strcmp(c.text,"BAA"));c.erase();assert(!strcmp(c.text,"BA"));c.clear();
+ for(unsigned i=0;i<110;++i)c.key('0',i*1000);assert(c.len==96);assert(c.text[96]==0);c.clear();assert(c.len==0);
+}
