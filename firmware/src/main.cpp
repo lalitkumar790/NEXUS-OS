@@ -61,7 +61,12 @@ void setup(){
  screen=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);
  if(screen){oled.setTextSize(1);oled.setTextColor(SSD1306_WHITE);}
  LittleFSConfig cfg;cfg.setAutoFormat(false);LittleFS.setConfig(cfg);fsReady=LittleFS.begin();
- WiFi.mode(WIFI_AP);WiFi.softAP("NEXUS",nullptr,1,false,5);
+ WiFi.mode(WIFI_AP);
+ String apPassword;
+ if(fsReady){File p=LittleFS.open("/wifi.key","r");if(p){if(p.size()==16)apPassword=p.readString();p.close();}}
+ if(apPassword.length()!=16){apPassword="";const char* hex="0123456789abcdef";for(unsigned i=0;i<16;++i)apPassword+=hex[ESP.random()&15];if(fsReady){File p=LittleFS.open("/wifi.key","w");if(p){p.print(apPassword);p.close();}}}
+ Serial.print(F("NEXUS Wi-Fi password: "));Serial.println(apPassword);
+ if(!WiFi.softAP("NEXUS",apPassword.c_str(),1,false,5)){Serial.println(F("Protected AP startup failed"));return;}
  dns.start(53,"*",WiFi.softAPIP());
  auto home=[](){server.send_P(200,"text/html",portal);};
  server.on("/",HTTP_GET,home);
