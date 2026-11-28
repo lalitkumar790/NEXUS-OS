@@ -21,13 +21,14 @@ static void setupPackages(){
  String html=F("<!doctype html><meta name=viewport content='width=device-width'><h1>NEXUS apps</h1>");
  Dir d=LittleFS.openDir("/apps");unsigned count=0;
  while(d.next()&&count<32){String n=d.fileName();if(n.endsWith(".nex")){n=n.substring(n.lastIndexOf('/')+1,n.length()-4);if(validId(n)){html+="<p><a href='/app?id="+n+"'>"+n+"</a></p>";++count;}}}
- server.send(200,"text/html",html);
+ html+=F(R"HTML(<hr><h2>Install or update</h2><p>Request a token from the host serial console.</p><form id="form"><input id="appId" required pattern="[a-z0-9-]{1,20}" placeholder="App ID"><input id="secret" type="password" required placeholder="Token"><input id="pkg" type="file" accept=".nex" required><button>Install / update</button></form><p id="result"></p><script>document.getElementById('form').onsubmit=async e=>{e.preventDefault();const f=document.getElementById('pkg').files[0],out=document.getElementById('result');if(!f||f.size>32768){out.textContent='Maximum 32 KiB';return}const d=new FormData();d.append('file',f);try{const r=await fetch('/install?id='+encodeURIComponent(document.getElementById('appId').value),{method:'POST',headers:{'X-Nexus-Token':document.getElementById('secret').value},body:d});out.textContent=await r.text();if(r.ok)location.reload()}catch(e){out.textContent='Connection failed'}}</script>)HTML");
+ server.sendHeader("Cache-Control","no-store");server.send(200,"text/html",html);
  });
  server.on("/app",HTTP_GET,[](){
  String id=server.arg("id");if(!fsReady||!validId(id)){server.send(400,"text/plain","Invalid app");return;}
- File f=LittleFS.open("/apps/"+id+".nex","r");if(!f){server.send(404,"text/plain","Not installed");return;}
+ String path="/apps/"+id+".nex";if(!LittleFS.exists(path)&&LittleFS.exists(path+".bak"))path+=".bak";File f=LittleFS.open(path,"r");if(!f){server.send(404,"text/plain","Not installed");return;}
  server.sendHeader("Content-Security-Policy","sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:");
- server.sendHeader("X-Content-Type-Options","nosniff");server.streamFile(f,"text/html");f.close();
+ server.sendHeader("Cache-Control","no-store");server.sendHeader("X-Content-Type-Options","nosniff");server.streamFile(f,"text/html");f.close();
  });
  server.on("/install",HTTP_POST,[](){
  if(complete){server.send(201,"text/plain","Installed");token="";}else server.send(400,"text/plain","Install rejected");complete=false;
@@ -42,7 +43,16 @@ static void setupPackages(){
  if(received+u.currentSize>32768||incoming.write(u.buf,u.currentSize)!=u.currentSize){accepted=false;incoming.close();LittleFS.remove("/incoming.tmp");}else received+=u.currentSize;
  }else if(u.status==UPLOAD_FILE_END){
  if(incoming)incoming.close();
- if(accepted&&received&&authorized()&&!LittleFS.exists(target))complete=LittleFS.rename("/incoming.tmp",target);
+ if(accepted&&received&&authorized()){
+ String backup=target+".bak";
+ if(LittleFS.exists(target)){
+ if(LittleFS.exists(backup)&&!LittleFS.remove(backup)){complete=false;}
+ else if(LittleFS.rename(target,backup)){
+ complete=LittleFS.rename("/incoming.tmp",target);
+ if(!complete)LittleFS.rename(backup,target);
+ }
+ }else complete=LittleFS.rename("/incoming.tmp",target);
+ }
  if(!complete&&accepted)LittleFS.remove("/incoming.tmp");accepted=false;
  }else if(u.status==UPLOAD_FILE_ABORTED){if(incoming)incoming.close();if(accepted)LittleFS.remove("/incoming.tmp");accepted=false;complete=false;}
  });
