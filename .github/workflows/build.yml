@@ -11,3 +11,13 @@ jobs:
       - run: g++ -std=c++11 -Wall -Wextra tests/runtime.cpp -o /tmp/runtime && /tmp/runtime
       - run: pip install platformio
       - run: pio run -d firmware
+  simulator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save @playwright/test@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/simulator.spec.js
