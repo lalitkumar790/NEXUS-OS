@@ -54,7 +54,9 @@ void handleKey(char k){
  }else runtime.key(k);
  render();
 }
+void appExit(Runtime::App old,Runtime::App){if(old==Runtime::Chat){composer.clear();composing=false;historyOffset=0;}}
 void setup(){
+ runtime.setLifecycle(appExit,nullptr);
  Serial.begin(115200);Wire.begin(4,5);keypadReady=keypad.begin();
  screen=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);
  if(screen){oled.setTextSize(1);oled.setTextColor(SSD1306_WHITE);}
