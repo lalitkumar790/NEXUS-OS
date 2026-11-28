@@ -10,10 +10,11 @@ static bool validId(const String& s){
  for(unsigned i=0;i<s.length();i++){char c=s[i];if(!((c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='-'))return false;}return true;
 }
 static void openInstall(){
- installStart=millis();token=String(ESP.random(),HEX)+String(ESP.random(),HEX);
+ if(WiFi.softAPgetStationNum()>1){Serial.println(F("Admin window requires at most one connected station"));return;}
+ installStart=millis();token=String(ESP.random(),HEX)+String(ESP.random(),HEX)+String(ESP.random(),HEX)+String(ESP.random(),HEX);
  Serial.print(F("Install token (60 seconds): "));Serial.println(token);
 }
-static bool authorized(){return token.length()&&millis()-installStart<60000&&server.header("X-Nexus-Token")==token;}
+static bool authorized(){return WiFi.softAPgetStationNum()<=1&&token.length()&&millis()-installStart<60000&&server.header("X-Nexus-Token")==token;}
 static unsigned packageCount(){
  unsigned count=0;Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();if(n.endsWith(".nex")||n.endsWith(".nex.bak"))++count;}return count;
 }
@@ -40,7 +41,7 @@ static void setupPackages(){
  server.on("/app",HTTP_GET,[](){
  String id=server.arg("id");if(!fsReady||!validId(id)){server.send(400,"text/plain","Invalid app");return;}
  String path="/apps/"+id+".nex";if(!LittleFS.exists(path)&&LittleFS.exists(path+".bak"))path+=".bak";File f=LittleFS.open(path,"r");if(!f){server.send(404,"text/plain","Not installed");return;}
- server.sendHeader("Content-Security-Policy","sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:");
+ server.sendHeader("Content-Security-Policy","sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'; object-src 'none'");
  server.sendHeader("Cache-Control","no-store");server.sendHeader("X-Content-Type-Options","nosniff");server.streamFile(f,"text/html");f.close();
  });
  server.on("/install",HTTP_POST,[](){
