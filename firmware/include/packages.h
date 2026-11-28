@@ -14,7 +14,20 @@ static void openInstall(){
  Serial.print(F("Install token (60 seconds): "));Serial.println(token);
 }
 static bool authorized(){return token.length()&&millis()-installStart<60000&&server.header("X-Nexus-Token")==token;}
+static unsigned packageCount(){
+ unsigned count=0;Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();if(n.endsWith(".nex")||n.endsWith(".nex.bak"))++count;}return count;
+}
 static void setupPackages(){
+ if(fsReady){LittleFS.remove("/incoming.tmp");Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();if(!n.startsWith("/"))n="/apps/"+n;if(n.endsWith(".nex.bak")){String p=n.substring(0,n.length()-4);if(!LittleFS.exists(p))LittleFS.rename(n,p);}}}
+ server.on("/remove",HTTP_POST,[](){
+ String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
+ String p="/apps/"+id+".nex";bool ok=(!LittleFS.exists(p+".bak")||LittleFS.remove(p+".bak"))&&(!LittleFS.exists(p)||LittleFS.remove(p));if(ok)token="";server.send(ok?200:500,"text/plain",ok?"Removed":"Remove failed");
+ });
+ server.on("/rollback",HTTP_POST,[](){
+ String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
+ String p="/apps/"+id+".nex",b=p+".bak";if(!LittleFS.exists(b)){server.send(404,"text/plain","No backup");return;}
+ bool ok=LittleFS.rename(b,p);if(ok)token="";server.send(ok?200:500,"text/plain",ok?"Restored":"Rollback failed");
+ });
  server.collectHeaders("X-Nexus-Token");
  server.on("/apps",HTTP_GET,[](){
  if(!fsReady){server.send(503,"text/plain","Filesystem unavailable");return;}
@@ -37,7 +50,7 @@ static void setupPackages(){
  if(u.status==UPLOAD_FILE_START){
  if(incoming)incoming.close();accepted=false;complete=false;received=0;
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id))return;
- target="/apps/"+id+".nex";LittleFS.mkdir("/apps");LittleFS.remove("/incoming.tmp");
+ target="/apps/"+id+".nex";if(!LittleFS.exists(target)&&packageCount()>=32)return;LittleFS.mkdir("/apps");LittleFS.remove("/incoming.tmp");
  incoming=LittleFS.open("/incoming.tmp","w");accepted=bool(incoming);
  }else if(u.status==UPLOAD_FILE_WRITE&&accepted){
  if(received+u.currentSize>32768||incoming.write(u.buf,u.currentSize)!=u.currentSize){accepted=false;incoming.close();LittleFS.remove("/incoming.tmp");}else received+=u.currentSize;
