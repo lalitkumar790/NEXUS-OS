@@ -50,6 +50,7 @@ static void setupPackages(){
  if(u.status==UPLOAD_FILE_START){
  if(incoming)incoming.close();accepted=false;complete=false;received=0;
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id))return;
+ FSInfo info;if(!LittleFS.info(info)||info.usedBytes>info.totalBytes||info.totalBytes-info.usedBytes<40960)return;
  target="/apps/"+id+".nex";if(!LittleFS.exists(target)&&packageCount()>=32)return;LittleFS.mkdir("/apps");LittleFS.remove("/incoming.tmp");
  incoming=LittleFS.open("/incoming.tmp","w");accepted=bool(incoming);
  }else if(u.status==UPLOAD_FILE_WRITE&&accepted){
