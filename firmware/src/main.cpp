@@ -26,7 +26,7 @@ unsigned long lastMessage=0;
 Composer composer;
 bool composing=false;
 unsigned historyOffset=0;
-const char portal[] PROGMEM = R"HTML(<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS</title><style>body{background:#101525;color:#eee;font:18px system-ui;padding:24px}input,button{padding:12px;max-width:90%}</style><h1>NEXUS</h1><a href='/chat'>Ghost Chat</a> | <a href='/apps'>Installed apps</a><p>Host selects app using serial keys 1/2/3/D during development.</p><a href="/api/status">Device status</a><form action="/api/vote" method="post"><button name="choice" value="0">Chai</button><button name="choice" value="1">Coffee</button></form><p>Offline local room. Messages are not private.</p><form action="/message" method="post"><input name="text" maxlength="96" required placeholder="Say something"><button>Send to host</button></form>)HTML";
+const char portal[] PROGMEM = R"HTML(<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>NEXUS</title><style>body{background:#101525;color:#eee;font:18px system-ui;padding:24px}input,button{padding:12px;max-width:90%}</style><h1>NEXUS</h1><a href='/chat'>Ghost Chat</a> | <a href='/apps'>Installed apps</a><p>Host selects app using serial keys 1/2/3/D during development.</p><a href="/api/status">Device status</a> | <a href="/api/diagnostics">Diagnostics</a><form action="/api/vote" method="post"><button name="choice" value="0">Chai</button><button name="choice" value="1">Coffee</button></form><p>Offline local room. Messages are not private.</p><form action="/message" method="post"><input name="text" maxlength="96" required placeholder="Say something"><button>Send to host</button></form>)HTML";
 void render(){
  if(!screen)return;
  oled.clearDisplay();oled.setCursor(0,0);oled.println(F("NEXUS OS 0.7"));
@@ -63,6 +63,10 @@ void setup(){
   if(!msg.length()||msg.length()>96){server.send(400,"text/plain","Invalid message");return;}
   if(lastMessage && millis()-lastMessage<1500){server.send(429,"text/plain","Try again shortly");return;}
   if(!runtime.message(msg.c_str())){server.send(409,"text/plain","Chat not active");return;}String name=server.arg("name");name.trim();if(!name.length())name="Guest";name=name.substring(0,16);name.replace("\n"," ");name.replace("\r"," ");msg.replace("\n"," ");msg.replace("\r"," ");addChat(name.c_str(),msg.c_str());lastMessage=millis();render();server.send(200,"text/plain","Delivered to room");
+ });
+ server.on("/api/diagnostics",HTTP_GET,[](){
+ char out[400];snprintf(out,sizeof(out),"{\"uptime_ms\":%lu,\"heap_bytes\":%u,\"flash_bytes\":%u,\"sketch_bytes\":%u,\"free_sketch_bytes\":%u,\"oled\":%s,\"keypad\":%s,\"filesystem\":%s,\"guests\":%u,\"queued_events\":%u,\"dropped_events\":%lu,\"tasks\":%u}",(unsigned long)millis(),unsigned(ESP.getFreeHeap()),unsigned(ESP.getFlashChipRealSize()),unsigned(ESP.getSketchSize()),unsigned(ESP.getFreeSketchSpace()),screen?"true":"false",keypadReady?"true":"false",fsReady?"true":"false",unsigned(WiFi.softAPgetStationNum()),unsigned(events.size()),(unsigned long)events.lost(),unsigned(scheduler.size()));
+ server.sendHeader("Cache-Control","no-store");server.send(200,"application/json",out);
  });
  server.on("/api/status",HTTP_GET,[](){
  char out[180];snprintf(out,sizeof(out),"{\"version\":\"0.7\",\"active\":%u,\"guests\":%u,\"heap\":%u,\"fs\":%s,\"votes\":[%u,%u],\"color\":%u}",unsigned(runtime.active),unsigned(WiFi.softAPgetStationNum()),unsigned(ESP.getFreeHeap()),fsReady?"true":"false",unsigned(runtime.votes[0]),unsigned(runtime.votes[1]),unsigned(runtime.color));
