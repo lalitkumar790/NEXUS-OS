@@ -16,12 +16,12 @@ static void setupOTA(){
  auto &u=server.upload();
  if(u.status==UPLOAD_FILE_START){
  otaComplete=false;otaAccepted=authorized();
- if(otaAccepted){token="";otaAccepted=Update.begin((ESP.getFreeSketchSpace()-0x1000)&0xFFFFF000,U_FLASH);}
+ if(otaAccepted){token="";const uint32_t space=ESP.getFreeSketchSpace();otaAccepted=space>0x1000&&Update.begin((space-0x1000)&0xFFFFF000,U_FLASH);}
  }else if(u.status==UPLOAD_FILE_WRITE&&otaAccepted){
- if(Update.write(u.buf,u.currentSize)!=u.currentSize){Update.abort();otaAccepted=false;}
+ if(Update.write(u.buf,u.currentSize)!=u.currentSize){Update.end(false);otaAccepted=false;}
  }else if(u.status==UPLOAD_FILE_END&&otaAccepted){
  otaComplete=Update.end(true);otaAccepted=false;
- }else if(u.status==UPLOAD_FILE_ABORTED){if(otaAccepted)Update.abort();otaAccepted=false;otaComplete=false;}
+ }else if(u.status==UPLOAD_FILE_ABORTED){if(otaAccepted)Update.end(false);otaAccepted=false;otaComplete=false;}
  });
 }
 #else
