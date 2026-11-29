@@ -21,3 +21,20 @@ jobs:
       - run: npm install --no-save @playwright/test@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test tests/simulator.spec.js
+  signed-ota-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install platformio
+      - name: Generate disposable CI-only public key
+        run: |
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/nexus-ci-private.pem
+          openssl pkey -in /tmp/nexus-ci-private.pem -pubout -out /tmp/nexus-ci-public.pem
+          python -c 'from pathlib import Path; Path("firmware/include/ota_public_key.h").write_text("#pragma once\nstatic const char NEXUS_OTA_PUBLIC_KEY[] = R\"KEY("+Path("/tmp/nexus-ci-public.pem").read_text()+")KEY\";\n")'
+          rm /tmp/nexus-ci-private.pem
+      - run: pio run -d firmware
+        env:
+          PLATFORMIO_BUILD_FLAGS: -DNEXUS_SIGNED_OTA
