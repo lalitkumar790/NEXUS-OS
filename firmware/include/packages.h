@@ -19,15 +19,48 @@ static unsigned packageCount(){
  unsigned count=0;Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();if(n.endsWith(".nex"))++count;else if(n.endsWith(".nex.bak")){String p="/apps/"+n.substring(n.lastIndexOf('/')+1,n.length()-4);if(!LittleFS.exists(p))++count;}}return count;
 }
 static void setupPackages(){
- if(fsReady){LittleFS.remove("/incoming.tmp");Dir d=LittleFS.openDir("/apps");while(d.next()){String n=d.fileName();n="/apps/"+n.substring(n.lastIndexOf('/')+1);if(n.endsWith(".nex.bak")){String p=n.substring(0,n.length()-4);if(!LittleFS.exists(p))LittleFS.rename(n,p);}}}
+ if(fsReady){
+  LittleFS.remove("/incoming.tmp");
+  // Complete an interrupted rollback before ordinary backup recovery.
+  Dir swaps=LittleFS.openDir("/apps");
+  while(swaps.next()){
+   String n=swaps.fileName();n="/apps/"+n.substring(n.lastIndexOf('/')+1);
+   if(!n.endsWith(".nex.swap"))continue;
+   String p=n.substring(0,n.length()-5),b=p+".bak";
+   if(!LittleFS.exists(p)&&LittleFS.exists(b)){
+    if(LittleFS.rename(b,p))LittleFS.rename(n,b);
+   }else if(LittleFS.exists(p)&&!LittleFS.exists(b))LittleFS.rename(n,b);
+   else LittleFS.remove(n);
+  }
+  Dir d=LittleFS.openDir("/apps");
+  while(d.next()){
+   String n=d.fileName();n="/apps/"+n.substring(n.lastIndexOf('/')+1);
+   if(n.endsWith(".nex.bak")){
+    String p=n.substring(0,n.length()-4);
+    if(!LittleFS.exists(p))LittleFS.rename(n,p);
+   }
+  }
+ }
  server.on("/remove",HTTP_POST,[](){
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
  String p="/apps/"+id+".nex";bool ok=(!LittleFS.exists(p+".bak")||LittleFS.remove(p+".bak"))&&(!LittleFS.exists(p)||LittleFS.remove(p));if(ok)token="";server.send(ok?200:500,"text/plain",ok?"Removed":"Remove failed");
  });
  server.on("/rollback",HTTP_POST,[](){
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
- String p="/apps/"+id+".nex",b=p+".bak";if(!LittleFS.exists(b)){server.send(404,"text/plain","No backup");return;}
- bool ok=LittleFS.rename(b,p);if(ok)token="";server.send(ok?200:500,"text/plain",ok?"Restored":"Rollback failed");
+ String p="/apps/"+id+".nex",b=p+".bak",s=p+".swap";
+ if(!LittleFS.exists(b)){server.send(404,"text/plain","No backup");return;}
+ // Keep the current package until the previous version is installed. The
+ // .swap marker lets setupPackages finish either interrupted rename sequence.
+ LittleFS.remove(s);
+ bool movedCurrent=!LittleFS.exists(p)||LittleFS.rename(p,s);
+ if(!movedCurrent){server.send(500,"text/plain","Rollback staging failed");return;}
+ if(!LittleFS.rename(b,p)){
+  if(LittleFS.exists(s))LittleFS.rename(s,p);
+  server.send(500,"text/plain","Rollback failed; previous package retained");return;
+ }
+ bool keptCurrent=!LittleFS.exists(s)||LittleFS.rename(s,b);
+ if(!keptCurrent){server.send(500,"text/plain","Rollback restored; recovery will finish backup rotation");return;}
+ token="";server.send(200,"text/plain","Restored; previous version retained as backup");
  });
  server.collectHeaders("X-Nexus-Token");
  server.on("/apps",HTTP_GET,[](){
