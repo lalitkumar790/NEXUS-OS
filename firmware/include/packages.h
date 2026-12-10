@@ -30,7 +30,11 @@ static void setupPackages(){
    if(!LittleFS.exists(p)&&LittleFS.exists(b)){
     if(LittleFS.rename(b,p))LittleFS.rename(n,b);
    }else if(LittleFS.exists(p)&&!LittleFS.exists(b))LittleFS.rename(n,b);
-   else LittleFS.remove(n);
+   else {
+    // Ambiguous states may contain the only surviving package copy.
+    // Preserve the marker for manual inspection instead of deleting data.
+    Serial.println(F("Package rollback recovery ambiguous; preserving .swap"));
+   }
   }
   Dir d=LittleFS.openDir("/apps");
   while(d.next()){
