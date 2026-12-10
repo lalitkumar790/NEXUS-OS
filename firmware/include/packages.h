@@ -49,9 +49,9 @@ static void setupPackages(){
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
  String p="/apps/"+id+".nex",b=p+".bak",s=p+".swap";
  if(!LittleFS.exists(b)){server.send(404,"text/plain","No backup");return;}
- // Keep the current package until the previous version is installed. The
- // .swap marker lets setupPackages finish either interrupted rename sequence.
- LittleFS.remove(s);
+ // A leftover marker means startup recovery could not finish. Never erase it:
+ // it may be the only copy of the package being rotated after a power loss.
+ if(LittleFS.exists(s)){server.send(409,"text/plain","Rollback recovery pending; reboot and retry");return;}
  bool movedCurrent=!LittleFS.exists(p)||LittleFS.rename(p,s);
  if(!movedCurrent){server.send(500,"text/plain","Rollback staging failed");return;}
  if(!LittleFS.rename(b,p)){
