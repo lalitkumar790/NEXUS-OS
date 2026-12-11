@@ -18,6 +18,10 @@ test('keypad chat, navigation and package lifecycle',async({page})=>{
  await page.getByRole('button',{name:'Rollback',exact:true}).click();
  await page.getByRole('button',{name:'demo',exact:true}).click();
  await expect(page.frameLocator('#preview').locator('p')).toHaveText('first');
+ // Firmware retains the displaced version as the next rollback target.
+ await page.getByRole('button',{name:'Rollback',exact:true}).click();
+ await page.getByRole('button',{name:'demo',exact:true}).click();
+ await expect(page.frameLocator('#preview').locator('p')).toHaveText('second');
  await page.getByRole('button',{name:'Remove',exact:true}).click();
  await expect(page.getByRole('button',{name:'demo',exact:true})).toHaveCount(0);
  expect(errors).toEqual([]);
