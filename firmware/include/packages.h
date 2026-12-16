@@ -1,4 +1,5 @@
 #pragma once
+#include "package_recovery.h"
 static uint32_t installStart=0;
 static String token;
 static File incoming;
@@ -21,20 +22,21 @@ static unsigned packageCount(){
 static void setupPackages(){
  if(fsReady){
   LittleFS.remove("/incoming.tmp");
-  // Complete an interrupted rollback before ordinary backup recovery.
+  // Complete interrupted rollback using the same state machine as host tests.
+  struct RecoveryFs {
+   bool exists(const char* path){return LittleFS.exists(path);}
+   bool rename(const char* from,const char* to){return LittleFS.rename(from,to);}
+  } recoveryFs;
   Dir swaps=LittleFS.openDir("/apps");
   while(swaps.next()){
    String n=swaps.fileName();n="/apps/"+n.substring(n.lastIndexOf('/')+1);
    if(!n.endsWith(".nex.swap"))continue;
    String p=n.substring(0,n.length()-5),b=p+".bak";
-   if(!LittleFS.exists(p)&&LittleFS.exists(b)){
-    if(LittleFS.rename(b,p))LittleFS.rename(n,b);
-   }else if(LittleFS.exists(p)&&!LittleFS.exists(b))LittleFS.rename(n,b);
-   else {
-    // Ambiguous states may contain the only surviving package copy.
-    // Preserve the marker for manual inspection instead of deleting data.
+   PackageRecoveryResult result=recoverPackageRollback(recoveryFs,p.c_str(),b.c_str(),n.c_str());
+   if(result==PackageRecoveryAmbiguous)
     Serial.println(F("Package rollback recovery ambiguous; preserving .swap"));
-   }
+   else if(result==PackageRecoveryFailed)
+    Serial.println(F("Package rollback recovery failed; retry after filesystem check"));
   }
   Dir d=LittleFS.openDir("/apps");
   while(d.next()){
