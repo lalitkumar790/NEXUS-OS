@@ -21,6 +21,18 @@ static unsigned packageCount(){
 static void setupPackages(){
  if(fsReady){
   LittleFS.remove("/incoming.tmp");
+  // Recover an interrupted uninstall without discarding the last package copy.
+  Dir removals=LittleFS.openDir("/apps");
+  while(removals.next()){
+   String n=removals.fileName();n="/apps/"+n.substring(n.lastIndexOf('/')+1);
+   if(!n.endsWith(".nex.del"))continue;
+   String p=n.substring(0,n.length()-4);
+   if(!LittleFS.exists(p)){
+    if(!LittleFS.rename(n,p))Serial.println(F("Package removal recovery failed; preserving .del"));
+   }else{
+    Serial.println(F("Package removal recovery ambiguous; preserving .del"));
+   }
+  }
   // Complete an interrupted rollback before ordinary backup recovery.
   Dir swaps=LittleFS.openDir("/apps");
   while(swaps.next()){
@@ -47,7 +59,19 @@ static void setupPackages(){
  }
  server.on("/remove",HTTP_POST,[](){
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
- String p="/apps/"+id+".nex";bool ok=(!LittleFS.exists(p+".bak")||LittleFS.remove(p+".bak"))&&(!LittleFS.exists(p)||LittleFS.remove(p));if(ok)token="";server.send(ok?200:500,"text/plain",ok?"Removed":"Remove failed");
+ String p="/apps/"+id+".nex",b=p+".bak",s=p+".swap",d=p+".del";
+ if(LittleFS.exists(s)||LittleFS.exists(d)){server.send(409,"text/plain","Package recovery pending; reboot and inspect before removal");return;}
+ bool staged=false;
+ if(LittleFS.exists(p)){staged=LittleFS.rename(p,d);}
+ else if(LittleFS.exists(b)){staged=LittleFS.rename(b,d);}
+ else {server.send(404,"text/plain","Not installed");return;}
+ if(!staged){server.send(500,"text/plain","Removal staging failed; package retained");return;}
+ if(LittleFS.exists(b)&&!LittleFS.remove(b)){
+  bool restored=LittleFS.rename(d,p);
+  server.send(500,"text/plain",restored?"Removal failed; package restored":"Removal recovery pending; reboot");return;
+ }
+ if(!LittleFS.remove(d)){server.send(500,"text/plain","Removal staged; recovery pending");return;}
+ token="";server.send(200,"text/plain","Removed");
  });
  server.on("/rollback",HTTP_POST,[](){
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
