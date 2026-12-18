@@ -1,4 +1,5 @@
 #pragma once
+#include "package_removal_recovery.h"
 static uint32_t installStart=0;
 static String token;
 static File incoming;
@@ -21,17 +22,19 @@ static unsigned packageCount(){
 static void setupPackages(){
  if(fsReady){
   LittleFS.remove("/incoming.tmp");
-  // Recover an interrupted uninstall without discarding the last package copy.
+  // Recover staged uninstalls using the same state machine exercised on host.
+  struct RemovalRecoveryFs {
+   bool exists(const char* path){return LittleFS.exists(path);}
+   bool rename(const char* from,const char* to){return LittleFS.rename(from,to);}
+  } removalFs;
   Dir removals=LittleFS.openDir("/apps");
   while(removals.next()){
    String n=removals.fileName();n="/apps/"+n.substring(n.lastIndexOf('/')+1);
    if(!n.endsWith(".nex.del"))continue;
    String p=n.substring(0,n.length()-4);
-   if(!LittleFS.exists(p)){
-    if(!LittleFS.rename(n,p))Serial.println(F("Package removal recovery failed; preserving .del"));
-   }else{
-    Serial.println(F("Package removal recovery ambiguous; preserving .del"));
-   }
+   PackageRemovalRecoveryResult result=recoverPackageRemoval(removalFs,p.c_str(),n.c_str());
+   if(result==PackageRemovalRecoveryFailed)Serial.println(F("Package removal recovery failed; preserving .del"));
+   else if(result==PackageRemovalRecoveryAmbiguous)Serial.println(F("Package removal recovery ambiguous; preserving .del"));
   }
   // Complete an interrupted rollback before ordinary backup recovery.
   Dir swaps=LittleFS.openDir("/apps");
