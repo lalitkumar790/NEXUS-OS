@@ -1,5 +1,6 @@
 #pragma once
 #include "package_recovery.h"
+#include "package_removal_recovery.h"
 static uint32_t installStart=0;
 static String token;
 static File incoming;
@@ -22,6 +23,20 @@ static unsigned packageCount(){
 static void setupPackages(){
  if(fsReady){
   LittleFS.remove("/incoming.tmp");
+  // Recover staged uninstalls using the same state machine exercised on host.
+  struct RemovalRecoveryFs {
+   bool exists(const char* path){return LittleFS.exists(path);}
+   bool rename(const char* from,const char* to){return LittleFS.rename(from,to);}
+  } removalFs;
+  Dir removals=LittleFS.openDir("/apps");
+  while(removals.next()){
+   String n=removals.fileName();n="/apps/"+n.substring(n.lastIndexOf('/')+1);
+   if(!n.endsWith(".nex.del"))continue;
+   String p=n.substring(0,n.length()-4);
+   PackageRemovalRecoveryResult result=recoverPackageRemoval(removalFs,p.c_str(),n.c_str());
+   if(result==PackageRemovalRecoveryFailed)Serial.println(F("Package removal recovery failed; preserving .del"));
+   else if(result==PackageRemovalRecoveryAmbiguous)Serial.println(F("Package removal recovery ambiguous; preserving .del"));
+  }
   // Complete interrupted rollback using the same state machine as host tests.
   struct RecoveryFs {
    bool exists(const char* path){return LittleFS.exists(path);}
@@ -49,7 +64,19 @@ static void setupPackages(){
  }
  server.on("/remove",HTTP_POST,[](){
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
- String p="/apps/"+id+".nex";bool ok=(!LittleFS.exists(p+".bak")||LittleFS.remove(p+".bak"))&&(!LittleFS.exists(p)||LittleFS.remove(p));if(ok)token="";server.send(ok?200:500,"text/plain",ok?"Removed":"Remove failed");
+ String p="/apps/"+id+".nex",b=p+".bak",s=p+".swap",d=p+".del";
+ if(LittleFS.exists(s)||LittleFS.exists(d)){server.send(409,"text/plain","Package recovery pending; reboot and inspect before removal");return;}
+ bool staged=false;
+ if(LittleFS.exists(p)){staged=LittleFS.rename(p,d);}
+ else if(LittleFS.exists(b)){staged=LittleFS.rename(b,d);}
+ else {server.send(404,"text/plain","Not installed");return;}
+ if(!staged){server.send(500,"text/plain","Removal staging failed; package retained");return;}
+ if(LittleFS.exists(b)&&!LittleFS.remove(b)){
+  bool restored=LittleFS.rename(d,p);
+  server.send(500,"text/plain",restored?"Removal failed; package restored":"Removal recovery pending; reboot");return;
+ }
+ if(!LittleFS.remove(d)){server.send(500,"text/plain","Removal staged; recovery pending");return;}
+ token="";server.send(200,"text/plain","Removed");
  });
  server.on("/rollback",HTTP_POST,[](){
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id)){server.send(403,"text/plain","Rejected");return;}
