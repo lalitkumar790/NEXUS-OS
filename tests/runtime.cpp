@@ -3,9 +3,46 @@
 #include <assert.h>
 #include "../firmware/include/events.h"
 #include "../firmware/include/scheduler.h"
+#include "../firmware/include/package_removal_recovery.h"
+#include <string>
+
+struct FakeRemovalFs {
+ bool active,marker;
+ int renameCalls,failAt;
+ FakeRemovalFs(bool a,bool m,int fail=0):active(a),marker(m),renameCalls(0),failAt(fail){}
+ bool exists(const char* path) const {
+  if(std::string(path)=="active")return active;
+  if(std::string(path)=="marker")return marker;
+  return false;
+ }
+ bool rename(const char* from,const char* to) {
+  ++renameCalls;
+  if(failAt&&renameCalls==failAt)return false;
+  if(std::string(from)!="marker"||std::string(to)!="active"||!marker||active)return false;
+  marker=false;active=true;return true;
+ }
+};
+static void testPackageRemovalRecovery(){
+ FakeRemovalFs clean(true,false);
+ assert(recoverPackageRemoval(clean,"active","marker")==PackageRemovalRecoveryClean);
+ FakeRemovalFs interrupted(false,true,1);
+ assert(recoverPackageRemoval(interrupted,"active","marker")==PackageRemovalRecoveryFailed);
+ assert(!interrupted.active&&interrupted.marker);
+ interrupted.failAt=0;
+ assert(recoverPackageRemoval(interrupted,"active","marker")==PackageRemovalRecoveryRestored);
+ assert(interrupted.active&&!interrupted.marker);
+ FakeRemovalFs ambiguous(true,true);
+ assert(recoverPackageRemoval(ambiguous,"active","marker")==PackageRemovalRecoveryAmbiguous);
+ assert(ambiguous.active&&ambiguous.marker);
+ FakeRemovalFs markerOnly(false,true);
+ assert(recoverPackageRemoval(markerOnly,"active","marker")==PackageRemovalRecoveryRestored);
+ assert(markerOnly.active&&!markerOnly.marker);
+}
+
 static unsigned calls=0;static void tick(){++calls;}
 static unsigned exits=0,enters=0;static void exitApp(Runtime::App,Runtime::App){++exits;}static void enterApp(Runtime::App,Runtime::App){++enters;}
 int main(){
+ testPackageRemovalRecovery();
  Runtime life;life.setLifecycle(exitApp,enterApp);assert(life.launch(Runtime::Chat));assert(life.launch(Runtime::Chat));assert(!life.launch(static_cast<Runtime::App>(99)));assert(exits==1&&enters==1);assert(!life.message(nullptr));
  Scheduler s;assert(!s.add(nullptr,10,0));assert(!s.add(tick,0,0));assert(s.add(tick,10,0xfffffffau));s.run(3);assert(calls==0);s.run(4);assert(calls==1);s.run(100);assert(calls==2);s.run(100);assert(calls==2);for(int i=0;i<7;++i)assert(s.add(tick,10,100));assert(!s.add(tick,10,100));
  EventQueue q;Event e;assert(!q.pop(e));for(unsigned i=0;i<16;++i)assert(q.push({Event::Key,uint8_t(i)}));assert(!q.push({Event::Tick,0}));assert(q.lost()==1);for(unsigned i=0;i<16;++i){assert(q.pop(e));assert(e.value==i);}assert(!q.pop(e));assert(q.push({Event::Key,42}));assert(q.pop(e)&&e.value==42);
