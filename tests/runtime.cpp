@@ -84,12 +84,33 @@ static void testPackageRemovalRecovery(){
 }
 
 static unsigned calls=0;static void tick(){++calls;}
+static Scheduler *mutatingScheduler=nullptr;
+static Scheduler::TaskId selfTask=Scheduler::InvalidTask, removedTask=Scheduler::InvalidTask, addedTask=Scheduler::InvalidTask;
+static unsigned mutationCalls=0, addedCalls=0;
+static void addedTick(){++addedCalls;}
+static void removeOther(){++mutationCalls;assert(mutatingScheduler->remove(removedTask));}
+static void removeSelf(){++mutationCalls;assert(mutatingScheduler->remove(selfTask));}
+static void addDuringRun(){++mutationCalls;addedTask=mutatingScheduler->addTask(addedTick,1,10);assert(addedTask!=Scheduler::InvalidTask);}
 static unsigned exits=0,enters=0;static void exitApp(Runtime::App,Runtime::App){++exits;}static void enterApp(Runtime::App,Runtime::App){++enters;}
 int main(){
  testPackageRemovalRecovery();
  testPackageRecovery();
  Runtime life;life.setLifecycle(exitApp,enterApp);assert(life.launch(Runtime::Chat));assert(life.launch(Runtime::Chat));assert(!life.launch(static_cast<Runtime::App>(99)));assert(exits==1&&enters==1);assert(!life.message(nullptr));
  Scheduler s;assert(!s.add(nullptr,10,0));assert(!s.add(tick,0,0));assert(s.add(tick,10,0xfffffffau));s.run(3);assert(calls==0);s.run(4);assert(calls==1);s.run(100);assert(calls==2);s.run(100);assert(calls==2);for(int i=0;i<7;++i)assert(s.add(tick,10,100));assert(!s.add(tick,10,100));
+ Scheduler managed;mutatingScheduler=&managed;
+ removedTask=managed.addTask(tick,1,0);assert(removedTask!=Scheduler::InvalidTask);
+ Scheduler::TaskId remover=managed.addTask(removeOther,1,0);assert(remover!=Scheduler::InvalidTask);
+ managed.run(1);assert(mutationCalls==1);assert(managed.size()==1);
+ assert(!managed.remove(removedTask));assert(managed.remove(remover));assert(managed.size()==0);
+ selfTask=managed.addTask(removeSelf,1,1);assert(selfTask!=Scheduler::InvalidTask);
+ managed.run(2);assert(mutationCalls==2&&managed.size()==0);assert(!managed.remove(selfTask));
+ Scheduler::TaskId adder=managed.addTask(addDuringRun,1,2);assert(adder!=Scheduler::InvalidTask);
+ managed.run(3);assert(mutationCalls==3&&addedCalls==0&&managed.size()==2);
+ managed.run(4);assert(addedCalls==1&&mutationCalls==4); // adder adds another bounded task each pass
+ managed.clear();assert(managed.size()==0);assert(!managed.remove(addedTask));
+ for(unsigned i=0;i<8;++i)assert(managed.addTask(tick,1,0)!=Scheduler::InvalidTask);
+ assert(managed.size()==8);assert(managed.addTask(tick,1,0)==Scheduler::InvalidTask);
+ managed.clear();assert(managed.size()==0);
  EventQueue q;Event e;assert(!q.pop(e));for(unsigned i=0;i<16;++i)assert(q.push({Event::Key,uint8_t(i)}));assert(!q.push({Event::Tick,0}));assert(q.lost()==1);for(unsigned i=0;i<16;++i){assert(q.pop(e));assert(e.value==i);}assert(!q.pop(e));assert(q.push({Event::Key,42}));assert(q.pop(e)&&e.value==42);
  Runtime r;size_t n=0;auto entries=Runtime::registry(n);assert(n==4);assert(entries[0].id==Runtime::Home);
  assert(!r.message("hello"));assert(!r.launch(static_cast<Runtime::App>(99)));assert(r.transitions==0);
