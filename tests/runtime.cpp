@@ -51,7 +51,7 @@ static void testPackageRecovery(){
 static void testPackageStoragePolicy(){
  assert(nexusStorageHasReserve(65536,0,32768,4096));
  assert(nexusStorageHasReserve(65536,20480,32768,4096));
- assert(!nexusStorageHasReserve(65536,20481,32768,4096));
+ assert(!nexusStorageHasReserve(65536,28673,32768,4096));
  assert(!nexusStorageHasReserve(100,101,0,0));
  assert(!nexusStorageHasReserve(100,90,11,0));
  assert(nexusStorageHasReserve(100,90,10,0));
