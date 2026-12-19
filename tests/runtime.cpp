@@ -4,6 +4,7 @@
 #include "../firmware/include/events.h"
 #include "../firmware/include/scheduler.h"
 #include "../firmware/include/package_recovery.h"
+#include "../firmware/include/package_storage_policy.h"
 #include <string>
 
 struct FakePackageFs {
@@ -47,9 +48,23 @@ static void testPackageRecovery(){
  assert(!orphan.active&&!orphan.backup&&orphan.swap);
 }
 
+static void testPackageStoragePolicy(){
+ assert(nexusStorageHasReserve(65536,0,32768,4096));
+ assert(nexusStorageHasReserve(65536,20480,32768,4096));
+ assert(!nexusStorageHasReserve(65536,20481,32768,4096));
+ assert(!nexusStorageHasReserve(100,101,0,0));
+ assert(!nexusStorageHasReserve(100,90,11,0));
+ assert(nexusStorageHasReserve(100,90,10,0));
+ assert(!nexusStorageHasReserve(100,90,9,2));
+ assert(nexusPackageChunkFits(0,32768));
+ assert(nexusPackageChunkFits(32760,8));
+ assert(!nexusPackageChunkFits(32760,9));
+ assert(!nexusPackageChunkFits(32769,0));
+}
 static unsigned calls=0;static void tick(){++calls;}
 static unsigned exits=0,enters=0;static void exitApp(Runtime::App,Runtime::App){++exits;}static void enterApp(Runtime::App,Runtime::App){++enters;}
 int main(){
+ testPackageStoragePolicy();
  testPackageRecovery();
  Runtime life;life.setLifecycle(exitApp,enterApp);assert(life.launch(Runtime::Chat));assert(life.launch(Runtime::Chat));assert(!life.launch(static_cast<Runtime::App>(99)));assert(exits==1&&enters==1);assert(!life.message(nullptr));
  Scheduler s;assert(!s.add(nullptr,10,0));assert(!s.add(tick,0,0));assert(s.add(tick,10,0xfffffffau));s.run(3);assert(calls==0);s.run(4);assert(calls==1);s.run(100);assert(calls==2);s.run(100);assert(calls==2);for(int i=0;i<7;++i)assert(s.add(tick,10,100));assert(!s.add(tick,10,100));
