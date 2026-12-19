@@ -23,11 +23,11 @@ class Scheduler {
   uint32_t nextGeneration = 1;
 
   uint32_t generation() {
-    uint32_t value = nextGeneration++;
-    if (value == 0) {
-      value = nextGeneration++;
+    // The upper 24 bits of a handle carry the generation.
+    if (nextGeneration == 0 || nextGeneration > 0x00ffffffu) {
+      nextGeneration = 1;
     }
-    return value;
+    return nextGeneration++;
   }
 
  public:
