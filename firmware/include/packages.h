@@ -90,11 +90,11 @@ static void setupPackages(){
  if(u.status==UPLOAD_FILE_START){
  if(incoming)incoming.close();if(accepted&&fsReady)LittleFS.remove("/incoming.tmp");accepted=false;complete=false;received=0;
  String id=server.arg("id");if(!fsReady||!authorized()||!validId(id))return;
- FSInfo info;if(!LittleFS.info(info)||info.usedBytes>info.totalBytes||info.totalBytes-info.usedBytes<40960)return;
+ FSInfo info;if(!LittleFS.info(info)||!nexusStorageHasReserve(info.totalBytes,info.usedBytes,NEXUS_MAX_PACKAGE_BYTES,NEXUS_STORAGE_RECOVERY_RESERVE_BYTES))return;
  target="/apps/"+id+".nex";if(!LittleFS.exists(target)&&packageCount()>=32)return;LittleFS.mkdir("/apps");LittleFS.remove("/incoming.tmp");
  incoming=LittleFS.open("/incoming.tmp","w");accepted=bool(incoming);
  }else if(u.status==UPLOAD_FILE_WRITE&&accepted){
- if(!authorized()||u.currentSize>32768-received||incoming.write(u.buf,u.currentSize)!=u.currentSize){accepted=false;incoming.close();LittleFS.remove("/incoming.tmp");}else received+=u.currentSize;
+ if(!authorized()||!nexusPackageChunkFits(received,u.currentSize)||incoming.write(u.buf,u.currentSize)!=u.currentSize){accepted=false;incoming.close();LittleFS.remove("/incoming.tmp");}else received+=u.currentSize;
  }else if(u.status==UPLOAD_FILE_END){
  if(incoming)incoming.close();
  if(accepted&&received&&u.totalSize==received&&authorized()){
