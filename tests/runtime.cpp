@@ -6,6 +6,7 @@
 #include "../firmware/include/package_removal_recovery.h"
 #include <string>
 #include "../firmware/include/package_recovery.h"
+#include "../firmware/include/package_storage_policy.h"
 #include <string>
 
 struct FakePackageFs {
@@ -83,9 +84,23 @@ static void testPackageRemovalRecovery(){
  assert(markerOnly.active&&!markerOnly.marker);
 }
 
+static void testPackageStoragePolicy(){
+ assert(nexusPackageUploadAllowed(65536,0,32768));
+ assert(!nexusPackageUploadAllowed(65536,1,32768)); // full payload plus reserve no longer fits
+ assert(nexusPackageUploadAllowed(65536,28672,28672,32768,4096));
+ assert(!nexusPackageUploadAllowed(65536,28673,28672,32768,4096));
+ assert(!nexusPackageUploadAllowed(100,101,1));
+ assert(!nexusPackageUploadAllowed(65536,0,32769));
+ assert(nexusPackageChunkAllowed(0,32768));
+ assert(nexusPackageChunkAllowed(32760,8));
+ assert(!nexusPackageChunkAllowed(32760,9));
+ assert(!nexusPackageChunkAllowed(32769,0));
+}
+
 static unsigned calls=0;static void tick(){++calls;}
 static unsigned exits=0,enters=0;static void exitApp(Runtime::App,Runtime::App){++exits;}static void enterApp(Runtime::App,Runtime::App){++enters;}
 int main(){
+ testPackageStoragePolicy();
  testPackageRemovalRecovery();
  testPackageRecovery();
  Runtime life;life.setLifecycle(exitApp,enterApp);assert(life.launch(Runtime::Chat));assert(life.launch(Runtime::Chat));assert(!life.launch(static_cast<Runtime::App>(99)));assert(exits==1&&enters==1);assert(!life.message(nullptr));
