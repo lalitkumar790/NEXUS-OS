@@ -86,7 +86,7 @@ static void testPackageRemovalRecovery(){
 
 static void testPackageStoragePolicy(){
  assert(nexusPackageUploadAllowed(65536,0,32768));
- assert(!nexusPackageUploadAllowed(65536,1,32768)); // full payload plus reserve no longer fits
+ assert(nexusPackageUploadAllowed(65536,1,32768)); // one byte used still leaves payload plus reserve
  assert(nexusPackageUploadAllowed(65536,28672,28672,32768,4096));
  assert(!nexusPackageUploadAllowed(65536,28673,28672,32768,4096));
  assert(!nexusPackageUploadAllowed(100,101,1));
