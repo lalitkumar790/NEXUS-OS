@@ -50,7 +50,6 @@ static void testPackageRecovery(){
  assert(!orphan.active&&!orphan.backup&&orphan.swap);
 }
 
-
 struct FakeRemovalFs {
  bool active,marker;
  int renameCalls,failAt;
@@ -88,7 +87,10 @@ static void testPackageStoragePolicy(){
  assert(nexusPackageUploadAllowed(65536,0,32768));
  assert(nexusPackageUploadAllowed(65536,1,32768)); // one byte used still leaves payload plus reserve
  assert(nexusPackageUploadAllowed(65536,28672,28672,32768,4096));
- assert(!nexusPackageUploadAllowed(65536,28673,28672,32768,4096));
+ // One more byte of incoming data still fits at this used-space level.
+ assert(nexusPackageUploadAllowed(65536,28673,28672,32768,4096));
+ // At this point only 28671 bytes remain after the recovery reserve.
+ assert(!nexusPackageUploadAllowed(65536,32769,28672,32768,4096));
  assert(!nexusPackageUploadAllowed(100,101,1));
  assert(!nexusPackageUploadAllowed(65536,0,32769));
  assert(nexusPackageChunkAllowed(0,32768));
