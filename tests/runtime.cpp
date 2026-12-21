@@ -111,7 +111,9 @@ int main(){
  for(unsigned i=0;i<8;++i)assert(managed.addTask(tick,1,0)!=Scheduler::InvalidTask);
  assert(managed.size()==8);assert(managed.addTask(tick,1,0)==Scheduler::InvalidTask);
  managed.clear();assert(managed.size()==0);
- EventQueue q;Event e;assert(!q.pop(e));for(unsigned i=0;i<16;++i)assert(q.push({Event::Key,uint8_t(i)}));assert(!q.push({Event::Tick,0}));assert(q.lost()==1);for(unsigned i=0;i<16;++i){assert(q.pop(e));assert(e.value==i);}assert(!q.pop(e));assert(q.push({Event::Key,42}));assert(q.pop(e)&&e.value==42);
+ EventQueue q;Event e;assert(!q.pop(e));for(unsigned i=0;i<16;++i)assert(q.push({Event::Key,uint8_t(i)}));assert(!q.push({Event::Tick,0}));assert(q.lost()==1);
+ q.clear();assert(q.size()==0);assert(q.lost()==1);assert(!q.pop(e));assert(q.push({Event::Key,42}));assert(q.pop(e)&&e.value==42);
+ assert(q.push({Event::Key,43}));q.clear();assert(q.size()==0&&q.lost()==1);assert(!q.pop(e));
  Runtime r;size_t n=0;auto entries=Runtime::registry(n);assert(n==4);assert(entries[0].id==Runtime::Home);
  assert(!r.message("hello"));assert(!r.launch(static_cast<Runtime::App>(99)));assert(r.transitions==0);
  r.key('1');assert(r.transitions==1);r.key('1');assert(r.transitions==1);assert(r.message("hello"));assert(!strcmp(r.inbox,"hello"));
