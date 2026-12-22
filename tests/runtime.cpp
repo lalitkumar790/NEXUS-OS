@@ -1,6 +1,7 @@
 #include "../firmware/include/runtime.h"
 #include "../firmware/include/compose.h"
 #include "../firmware/include/keypad_debounce.h"
+#include "../firmware/include/keypad_io_status.h"
 #include <assert.h>
 #include "../firmware/include/events.h"
 #include "../firmware/include/scheduler.h"
@@ -32,6 +33,21 @@ static void testKeypadDebouncer() {
  assert(!wrapping.update('2',0x12u,transition));
  assert(wrapping.update('2',0x13u,transition));
  assert(transition=='2');
+}
+
+static void testKeypadIoStatus() {
+ KeypadIoStatus status;
+ assert(!status.online() && status.failures()==0);
+ status.success();
+ assert(status.online() && status.failures()==0);
+ status.failure();
+ assert(!status.online() && status.failures()==1);
+ // Recovery restores online state without erasing diagnostic history.
+ status.success();
+ assert(status.online() && status.failures()==1);
+ status.failure();
+ status.failure();
+ assert(!status.online() && status.failures()==3);
 }
 
 struct FakePackageFs {
@@ -119,6 +135,7 @@ static void addDuringRun(){++mutationCalls;addedTask=mutatingScheduler->addTask(
 static unsigned exits=0,enters=0;static void exitApp(Runtime::App,Runtime::App){++exits;}static void enterApp(Runtime::App,Runtime::App){++enters;}
 int main(){
  testKeypadDebouncer();
+ testKeypadIoStatus();
  testPackageRemovalRecovery();
  testPackageRecovery();
  Runtime life;life.setLifecycle(exitApp,enterApp);assert(life.launch(Runtime::Chat));assert(life.launch(Runtime::Chat));assert(!life.launch(static_cast<Runtime::App>(99)));assert(exits==1&&enters==1);assert(!life.message(nullptr));
