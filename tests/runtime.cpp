@@ -1,5 +1,7 @@
 #include "../firmware/include/runtime.h"
 #include "../firmware/include/compose.h"
+#include "../firmware/include/keypad_debounce.h"
+#include "../firmware/include/keypad_io_status.h"
 #include <assert.h>
 #include "../firmware/include/events.h"
 #include "../firmware/include/scheduler.h"
@@ -7,6 +9,46 @@
 #include <string>
 #include "../firmware/include/package_recovery.h"
 #include <string>
+
+static void testKeypadDebouncer() {
+ KeypadDebouncer debounce;
+ char transition='?';
+ assert(!debounce.update('1',100,transition));
+ assert(transition==0);
+ // A short contact bounce must restart the settling interval.
+ assert(!debounce.update(0,120,transition));
+ assert(!debounce.update('1',130,transition));
+ assert(!debounce.update('1',164,transition));
+ assert(debounce.update('1',165,transition));
+ assert(transition=='1'&&debounce.stableKey()=='1');
+ assert(!debounce.update('1',300,transition));
+ // Release is also debounced and reported as a transition to zero.
+ assert(!debounce.update(0,310,transition));
+ assert(!debounce.update(0,344,transition));
+ assert(debounce.update(0,345,transition));
+ assert(transition==0&&debounce.stableKey()==0);
+ // Unsigned elapsed-time arithmetic remains correct across millis() wrap.
+ KeypadDebouncer wrapping;
+ assert(!wrapping.update('2',0xfffffff0u,transition));
+ assert(!wrapping.update('2',0x12u,transition));
+ assert(wrapping.update('2',0x13u,transition));
+ assert(transition=='2');
+}
+
+static void testKeypadIoStatus() {
+ KeypadIoStatus status;
+ assert(!status.online() && status.failures()==0);
+ status.success();
+ assert(status.online() && status.failures()==0);
+ status.failure();
+ assert(!status.online() && status.failures()==1);
+ // Recovery restores online state without erasing diagnostic history.
+ status.success();
+ assert(status.online() && status.failures()==1);
+ status.failure();
+ status.failure();
+ assert(!status.online() && status.failures()==3);
+}
 
 struct FakePackageFs {
  bool active,backup,swap;
@@ -48,7 +90,6 @@ static void testPackageRecovery(){
  assert(recoverPackageRollback(orphan,"active","backup","swap")==PackageRecoveryAmbiguous);
  assert(!orphan.active&&!orphan.backup&&orphan.swap);
 }
-
 
 struct FakeRemovalFs {
  bool active,marker;
@@ -93,6 +134,8 @@ static void removeSelf(){++mutationCalls;assert(mutatingScheduler->remove(selfTa
 static void addDuringRun(){++mutationCalls;addedTask=mutatingScheduler->addTask(addedTick,1,10);assert(addedTask!=Scheduler::InvalidTask);}
 static unsigned exits=0,enters=0;static void exitApp(Runtime::App,Runtime::App){++exits;}static void enterApp(Runtime::App,Runtime::App){++enters;}
 int main(){
+ testKeypadDebouncer();
+ testKeypadIoStatus();
  testPackageRemovalRecovery();
  testPackageRecovery();
  Runtime life;life.setLifecycle(exitApp,enterApp);assert(life.launch(Runtime::Chat));assert(life.launch(Runtime::Chat));assert(!life.launch(static_cast<Runtime::App>(99)));assert(exits==1&&enters==1);assert(!life.message(nullptr));
@@ -106,7 +149,7 @@ int main(){
  managed.run(2);assert(mutationCalls==2&&managed.size()==0);assert(!managed.remove(selfTask));
  Scheduler::TaskId adder=managed.addTask(addDuringRun,1,2);assert(adder!=Scheduler::InvalidTask);
  managed.run(3);assert(mutationCalls==3&&addedCalls==0&&managed.size()==2);
- managed.run(4);assert(addedCalls==1&&mutationCalls==4); // adder adds another bounded task each pass
+ managed.run(4);assert(addedCalls==1&&mutationCalls==4);
  managed.clear();assert(managed.size()==0);assert(!managed.remove(addedTask));
  for(unsigned i=0;i<8;++i)assert(managed.addTask(tick,1,0)!=Scheduler::InvalidTask);
  assert(managed.size()==8);assert(managed.addTask(tick,1,0)==Scheduler::InvalidTask);
