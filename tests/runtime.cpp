@@ -8,6 +8,7 @@
 #include "../firmware/include/package_removal_recovery.h"
 #include <string>
 #include "../firmware/include/package_recovery.h"
+#include "../firmware/include/package_storage_policy.h"
 #include <string>
 
 static void testKeypadDebouncer() {
@@ -124,6 +125,22 @@ static void testPackageRemovalRecovery(){
  assert(markerOnly.active&&!markerOnly.marker);
 }
 
+static void testPackageStoragePolicy(){
+ assert(nexusPackageUploadAllowed(65536,0,32768));
+ assert(nexusPackageUploadAllowed(65536,1,32768));
+ assert(nexusPackageUploadAllowed(65536,28672,28672,32768,4096));
+ // One more byte used still leaves enough room for this smaller package.
+ assert(nexusPackageUploadAllowed(65536,28673,28672,32768,4096));
+ // Only 28671 bytes remain after the recovery reserve.
+ assert(!nexusPackageUploadAllowed(65536,32769,28672,32768,4096));
+ assert(!nexusPackageUploadAllowed(100,101,1));
+ assert(!nexusPackageUploadAllowed(65536,0,32769));
+ assert(nexusPackageChunkAllowed(0,32768));
+ assert(nexusPackageChunkAllowed(32760,8));
+ assert(!nexusPackageChunkAllowed(32760,9));
+ assert(!nexusPackageChunkAllowed(32769,0));
+}
+
 static unsigned calls=0;static void tick(){++calls;}
 static Scheduler *mutatingScheduler=nullptr;
 static Scheduler::TaskId selfTask=Scheduler::InvalidTask, removedTask=Scheduler::InvalidTask, addedTask=Scheduler::InvalidTask;
@@ -134,6 +151,7 @@ static void removeSelf(){++mutationCalls;assert(mutatingScheduler->remove(selfTa
 static void addDuringRun(){++mutationCalls;addedTask=mutatingScheduler->addTask(addedTick,1,10);assert(addedTask!=Scheduler::InvalidTask);}
 static unsigned exits=0,enters=0;static void exitApp(Runtime::App,Runtime::App){++exits;}static void enterApp(Runtime::App,Runtime::App){++enters;}
 int main(){
+ testPackageStoragePolicy();
  testKeypadDebouncer();
  testKeypadIoStatus();
  testPackageRemovalRecovery();
