@@ -9,6 +9,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: g++ -std=c++11 -Wall -Wextra tests/runtime.cpp -o /tmp/runtime && /tmp/runtime
+      - run: g++ -std=c++11 -Wall -Wextra -Werror tests/package_storage_policy.cpp -o /tmp/package-storage && /tmp/package-storage
       - run: pip install platformio
       - run: pio run -d firmware
   simulator:
