@@ -2,6 +2,7 @@
 #include "../firmware/include/compose.h"
 #include "../firmware/include/keypad_debounce.h"
 #include "../firmware/include/keypad_io_status.h"
+#include "../firmware/include/settings.h"
 #include <assert.h>
 #include "../firmware/include/events.h"
 #include "../firmware/include/scheduler.h"
@@ -124,6 +125,34 @@ static void testPackageRemovalRecovery(){
  assert(markerOnly.active&&!markerOnly.marker);
 }
 
+static void testSettingsPolicy() {
+ NexusSettings defaults=nexusDefaultSettings();
+ assert(nexusSettingsValid(defaults));
+ assert(defaults.schemaVersion==1 && defaults.screenIdleMs==60000u);
+ bool fallback=false;
+ NexusSettings accepted=defaults;
+ accepted.screenIdleMs=10000u;
+ assert(nexusSettingsValid(accepted));
+ NexusSettings result=nexusValidatedSettings(accepted,fallback);
+ assert(!fallback && result.screenIdleMs==10000u);
+ accepted.screenIdleMs=600000u;
+ assert(nexusSettingsValid(accepted));
+ accepted.screenIdleMs=9999u;
+ assert(!nexusSettingsValid(accepted));
+ result=nexusValidatedSettings(accepted,fallback);
+ assert(fallback && result.screenIdleMs==60000u);
+ accepted=defaults;accepted.messageCooldownMs=249u;
+ assert(!nexusSettingsValid(accepted));
+ accepted=defaults;accepted.messageCooldownMs=5001u;
+ assert(!nexusSettingsValid(accepted));
+ accepted=defaults;accepted.maxGuests=0;
+ assert(!nexusSettingsValid(accepted));
+ accepted=defaults;accepted.maxGuests=6;
+ assert(!nexusSettingsValid(accepted));
+ accepted=defaults;accepted.schemaVersion=2;
+ assert(!nexusSettingsValid(accepted));
+}
+
 static unsigned calls=0;static void tick(){++calls;}
 static Scheduler *mutatingScheduler=nullptr;
 static Scheduler::TaskId selfTask=Scheduler::InvalidTask, removedTask=Scheduler::InvalidTask, addedTask=Scheduler::InvalidTask;
@@ -136,6 +165,7 @@ static unsigned exits=0,enters=0;static void exitApp(Runtime::App,Runtime::App){
 int main(){
  testKeypadDebouncer();
  testKeypadIoStatus();
+ testSettingsPolicy();
  testPackageRemovalRecovery();
  testPackageRecovery();
  Runtime life;life.setLifecycle(exitApp,enterApp);assert(life.launch(Runtime::Chat));assert(life.launch(Runtime::Chat));assert(!life.launch(static_cast<Runtime::App>(99)));assert(exits==1&&enters==1);assert(!life.message(nullptr));
