@@ -60,6 +60,7 @@ void handleKey(char k){
 }
 void appExit(Runtime::App old,Runtime::App){if(old==Runtime::Chat){composer.clear();composing=false;historyOffset=0;}}
 void setup(){
+ settings=nexusValidatedSettings(settings,settingsFallback);
  runtime.setLifecycle(appExit,nullptr);
  Serial.begin(115200);Wire.begin(4,5);keypadReady=keypad.begin();
  screen=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);
