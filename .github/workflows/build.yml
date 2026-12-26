@@ -35,7 +35,7 @@ jobs:
         run: |
           openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out /tmp/nexus-ci-private.pem
           openssl pkey -in /tmp/nexus-ci-private.pem -pubout -out /tmp/nexus-ci-public.pem
-          python -c 'from pathlib import Path; Path("firmware/include/ota_public_key.h").write_text("#pragma once\\nstatic const char NEXUS_OTA_PUBLIC_KEY[] = R\\"KEY("+Path("/tmp/nexus-ci-public.pem").read_text()+")KEY\\";\\n")'
+          python -c 'from pathlib import Path; Path("firmware/include/ota_public_key.h").write_text("#pragma once\nstatic const char NEXUS_OTA_PUBLIC_KEY[] = R\"KEY("+Path("/tmp/nexus-ci-public.pem").read_text()+")KEY\";\n")'
           rm /tmp/nexus-ci-private.pem
       - run: pio run -d firmware
         env:
