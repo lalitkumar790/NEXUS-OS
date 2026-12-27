@@ -26,3 +26,25 @@ test('keypad chat, navigation and package lifecycle',async({page})=>{
  await expect(page.getByRole('button',{name:'demo',exact:true})).toHaveCount(0);
  expect(errors).toEqual([]);
 });
+
+test('simulator enforces package ID and 32 KiB upload boundary',async({page})=>{
+ await page.goto('file://'+process.cwd()+'/simulator/index.html');
+ const file=Buffer.alloc(32768,97);
+ await page.locator('#appid').fill('boundary');
+ await page.locator('#package').setInputFiles({name:'boundary.nex',mimeType:'text/html',buffer:file});
+ await page.locator('#install').click();
+ await expect(page.locator('#feedback')).toHaveText('Installed locally');
+ await expect(page.getByRole('button',{name:'boundary',exact:true})).toHaveCount(1);
+
+ await page.locator('#appid').fill('oversize');
+ await page.locator('#package').setInputFiles({name:'oversize.nex',mimeType:'text/html',buffer:Buffer.alloc(32769,97)});
+ await page.locator('#install').click();
+ await expect(page.locator('#feedback')).toHaveText('Invalid ID or package size');
+ await expect(page.getByRole('button',{name:'oversize',exact:true})).toHaveCount(0);
+
+ await page.locator('#appid').fill('INVALID');
+ await page.locator('#package').setInputFiles({name:'invalid.nex',mimeType:'text/html',buffer:Buffer.from('<p>invalid</p>')});
+ await page.locator('#install').click();
+ await expect(page.locator('#feedback')).toHaveText('Invalid ID or package size');
+ await expect(page.getByRole('button',{name:'INVALID',exact:true})).toHaveCount(0);
+});
