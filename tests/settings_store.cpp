@@ -100,10 +100,27 @@ static void testGenerationWrap() {
   assert(store.load(loaded) && loaded.generation == 0u);
 }
 
+static void testHalfRangeGenerationIsAmbiguous() {
+  FakeSlots fs;
+  uint8_t bytes[NEXUS_SETTINGS_RECORD_SIZE] = {};
+  NexusSettingsRecord a = {0u, nexusDefaultSettings()};
+  NexusSettingsRecord b = {0x80000000u, nexusDefaultSettings()};
+  assert(nexusEncodeSettingsRecord(a, bytes));
+  memcpy(fs.data[0], bytes, sizeof(bytes)); fs.present[0] = true;
+  assert(nexusEncodeSettingsRecord(b, bytes));
+  memcpy(fs.data[1], bytes, sizeof(bytes)); fs.present[1] = true;
+  NexusSettingsStore<FakeSlots> store(fs);
+  NexusSettingsRecord loaded = {};
+  NexusSettingsRecord saved = {};
+  assert(!store.load(loaded));
+  assert(!store.save(nexusDefaultSettings(), saved));
+}
+
 int main() {
   testFirstSaveAndReload();
   testAlternatingSlotsAndNewestWins();
   testFailedWritePreservesPreviousRecord();
   testCorruptionAndAmbiguousGenerations();
   testGenerationWrap();
+  testHalfRangeGenerationIsAmbiguous();
 }
