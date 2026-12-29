@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "runtime.h"
 #include "settings.h"
+#include "settings_littlefs.h"
 #include "events.h"
 #include "scheduler.h"
 Scheduler scheduler;
@@ -60,12 +61,26 @@ void handleKey(char k){
 }
 void appExit(Runtime::App old,Runtime::App){if(old==Runtime::Chat){composer.clear();composing=false;historyOffset=0;}}
 void setup(){
- settings=nexusValidatedSettings(settings,settingsFallback);
  runtime.setLifecycle(appExit,nullptr);
  Serial.begin(115200);Wire.begin(4,5);keypadReady=keypad.begin();
  screen=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);
  if(screen){oled.setTextSize(1);oled.setTextColor(SSD1306_WHITE);}
  LittleFSConfig cfg;cfg.setAutoFormat(false);LittleFS.setConfig(cfg);fsReady=LittleFS.begin();
+ if(fsReady){
+  NexusLittleFsSettingsBackend<decltype(LittleFS)> backend(LittleFS);
+  NexusSettingsStore<NexusLittleFsSettingsBackend<decltype(LittleFS)>> store(backend);
+  NexusSettingsRecord record = {};
+  if(store.load(record)) settings=record.settings;
+  else {
+   settings=nexusDefaultSettings();
+   settingsFallback=true;
+   NexusSettingsRecord saved = {};
+   store.save(settings,saved);
+  }
+ }else{
+  settings=nexusDefaultSettings();
+  settingsFallback=true;
+ }
  WiFi.mode(WIFI_AP);
  String apPassword;
  if(fsReady){File p=LittleFS.open("/wifi.key","r");if(p){if(p.size()==16)apPassword=p.readString();p.close();}}
