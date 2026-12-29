@@ -22,6 +22,7 @@ class NexusSettingsStore {
       result = a;
       return true;
     }
+    if (uint32_t(a.generation - b.generation) == 0x80000000u) return false;
     result = nexusSettingsGenerationNewer(a.generation, b.generation) ? a : b;
     return true;
   }
@@ -38,6 +39,8 @@ class NexusSettingsStore {
         if (!sameSettings(a.settings, b.settings)) return false;
         target = 1;
         generation = a.generation + 1u;
+      } else if (uint32_t(a.generation - b.generation) == 0x80000000u) {
+        return false;
       } else if (nexusSettingsGenerationNewer(a.generation, b.generation)) {
         target = 1;
         generation = a.generation + 1u;
