@@ -12,6 +12,9 @@ bool keypadReady=false;
 #include <ESP8266WebServer.h>
 #include <DNSServer.h>
 #include <LittleFS.h>
+#include "settings_littlefs.h"
+NexusLittleFsSettingsBackend settingsBackend(LittleFS);
+NexusSettingsStore<NexusLittleFsSettingsBackend> settingsStore(settingsBackend);
 #include <Wire.h>
 #include <Adafruit_SSD1306.h>
 ESP8266WebServer server(80);
@@ -66,6 +69,7 @@ void setup(){
  screen=oled.begin(SSD1306_SWITCHCAPVCC,0x3C);
  if(screen){oled.setTextSize(1);oled.setTextColor(SSD1306_WHITE);}
  LittleFSConfig cfg;cfg.setAutoFormat(false);LittleFS.setConfig(cfg);fsReady=LittleFS.begin();
+ if(fsReady){NexusSettingsRecord stored={};if(settingsStore.load(stored)){settings=stored.settings;settingsFallback=false;}else{settings=nexusDefaultSettings();settingsFallback=true;}}
  WiFi.mode(WIFI_AP);
  String apPassword;
  if(fsReady){File p=LittleFS.open("/wifi.key","r");if(p){if(p.size()==16)apPassword=p.readString();p.close();}}
