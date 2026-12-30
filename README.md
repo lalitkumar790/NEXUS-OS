@@ -4,7 +4,7 @@ Offline pocket application platform for NodeMCU ESP8266 (ESP-12E/F), SSD1306 OLE
 
 ## Development preview 0.7
 
-The firmware includes an offline password-protected access point, captive portal, bounded event queue and scheduler, Ghost Chat, Live Poll, Matrix Display, LittleFS package installation and recovery, and diagnostics. Browser packages are sandboxed HTML/CSS/JS, not native firmware applications.
+The firmware includes an offline access point, captive portal, bounded event queue and scheduler, Ghost Chat, Live Poll, Matrix Display, LittleFS package installation and recovery, and diagnostics. Browser packages are sandboxed HTML/CSS/JS, not native firmware applications.
 
 ## Hardware
 
@@ -26,10 +26,10 @@ pio run -t upload
 pio device monitor -b 115200
 ```
 
-Join NEXUS using the password printed on serial. If captive portal does not appear, browse http://192.168.4.1/. Serial keys 1/2/3/D select apps; I opens package administration and X revokes it. A blank LittleFS may require initial provisioning; automatic formatting is disabled to protect existing data.
+The AP password is generated and is no longer printed to serial. A trusted first-boot provisioning/retrieval flow is not yet implemented, so a fresh device may not be joinable through a supported user flow. Serial keys 1/2/3/D select apps; I opens the package-administration window and issues a short-lived local token; X revokes it. Administration requests use HTTP and are not suitable for untrusted networks.
 
 Open simulator/index.html for the browser-only simulator. It does not emulate ESP8266 timing, radio, flash failures or electrical behavior.
 
 ## Release status
 
-See [core gates](docs/core-roadmap.md), [SDK](docs/sdk.md), [security](docs/security.md) and [OTA](docs/ota.md). Signed OTA is not implemented. Physical validation and release acceptance remain outstanding. Do not treat this preview as production-secure.
+See [core gates](docs/core-roadmap.md), [SDK](docs/sdk.md), [security](docs/security.md) and [OTA](docs/ota.md). Signed OTA code is optional and compile-tested in CI with a disposable key; production key provisioning and recovery are not qualified. Physical validation and release acceptance remain outstanding. Do not treat this preview as production-secure.
