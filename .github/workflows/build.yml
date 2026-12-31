@@ -9,6 +9,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: g++ -std=c++11 -Wall -Wextra tests/runtime.cpp -o /tmp/runtime && /tmp/runtime
+      - run: g++ -std=c++11 -Wall -Wextra -Werror tests/ap_credential.cpp -o /tmp/ap-credential && /tmp/ap-credential
       - run: g++ -std=c++11 -Wall -Wextra -Werror tests/package_storage_policy.cpp -o /tmp/package-storage && /tmp/package-storage
       - run: g++ -std=c++11 -Wall -Wextra -Werror tests/package_recovery_matrix.cpp -o /tmp/package-recovery && /tmp/package-recovery
       - run: g++ -std=c++11 -Wall -Wextra -Werror tests/settings_journal.cpp -o /tmp/settings-journal && /tmp/settings-journal
