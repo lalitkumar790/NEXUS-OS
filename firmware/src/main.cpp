@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include "runtime.h"
 #include "settings.h"
+#include "ap_credential.h"
 #include "events.h"
 #include "scheduler.h"
 Scheduler scheduler;
@@ -72,8 +73,8 @@ void setup(){
  if(fsReady){NexusSettingsRecord stored={};if(settingsStore.load(stored)){settings=stored.settings;settingsFallback=false;}else{settings=nexusDefaultSettings();settingsFallback=true;}}
  WiFi.mode(WIFI_AP);
  String apPassword;
- if(fsReady){File p=LittleFS.open("/wifi.key","r");if(p){if(p.size()==16)apPassword=p.readString();p.close();}}
- if(apPassword.length()!=16){apPassword="";const char* hex="0123456789abcdef";for(unsigned i=0;i<16;++i)apPassword+=hex[ESP.random()&15];if(fsReady){File p=LittleFS.open("/wifi.key","w");if(p){p.print(apPassword);p.close();}}}
+ if(fsReady){File p=LittleFS.open("/wifi.key","r");if(p){if(p.size()==NEXUS_AP_CREDENTIAL_LENGTH)apPassword=p.readString();p.close();}}
+ if(!nexusApCredentialValid(apPassword.c_str(),apPassword.length())){apPassword="";const char* hex="0123456789abcdef";for(unsigned i=0;i<NEXUS_AP_CREDENTIAL_LENGTH;++i)apPassword+=hex[ESP.random()&15];if(fsReady){File p=LittleFS.open("/wifi.key","w");if(p){p.print(apPassword);p.close();}}}
  // Never disclose the AP credential through serial logs. Provisioning must use a separate trusted channel.
  if(!WiFi.softAP("NEXUS",apPassword.c_str(),1,false,settings.maxGuests)){Serial.println(F("Protected AP startup failed"));return;}
  dns.start(53,"*",WiFi.softAPIP());
