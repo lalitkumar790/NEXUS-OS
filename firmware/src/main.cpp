@@ -26,6 +26,7 @@ Runtime runtime;
 NexusSettings settings = nexusDefaultSettings();
 bool settingsFallback = false;
 bool fsReady=false;
+String apPassword;
 unsigned long lastMessage=0;
 #include "packages.h"
 #include "ota.h"
@@ -72,7 +73,6 @@ void setup(){
  LittleFSConfig cfg;cfg.setAutoFormat(false);LittleFS.setConfig(cfg);fsReady=LittleFS.begin();
  if(fsReady){NexusSettingsRecord stored={};if(settingsStore.load(stored)){settings=stored.settings;settingsFallback=false;}else{settings=nexusDefaultSettings();settingsFallback=true;}}
  WiFi.mode(WIFI_AP);
- String apPassword;
  if(fsReady){File p=LittleFS.open("/wifi.key","r");if(p){if(p.size()==NEXUS_AP_CREDENTIAL_LENGTH)apPassword=p.readString();p.close();}}
  if(!nexusApCredentialValid(apPassword.c_str(),apPassword.length())){apPassword="";const char* hex="0123456789abcdef";for(unsigned i=0;i<NEXUS_AP_CREDENTIAL_LENGTH;++i)apPassword+=hex[ESP.random()&15];if(fsReady){File p=LittleFS.open("/wifi.key","w");if(p){p.print(apPassword);p.close();}}}
  // Never disclose the AP credential through serial logs. Provisioning must use a separate trusted channel.
@@ -99,4 +99,4 @@ void setup(){
  server.onNotFound([](){if(server.method()==HTTP_GET){server.sendHeader("Location","http://192.168.4.1/");server.send(302);}else server.send(404,"text/plain","Not found");});
  setupChat();setupPackages();setupOTA();server.begin();scheduler.add(render,1000,millis());scheduler.add(powerTick,1000,millis());activity();render();
 }
-void loop(){char k=keypad.poll(millis());if(k)events.push({Event::Key,uint8_t(k)});if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else if(k=='X'){token="";Serial.println(F("Admin window closed"));}else events.push({Event::Key,uint8_t(k)});}Event e;for(unsigned i=0;i<4&&events.pop(e);++i){if(e.kind==Event::Key)handleKey(char(e.value));}dns.processNextRequest();server.handleClient();scheduler.run(millis());yield();}
+void loop(){char k=keypad.poll(millis());if(k)events.push({Event::Key,uint8_t(k)});if(Serial.available()){char k=char(Serial.read());if(k=='I')openInstall();else if(k=='X'){token="";Serial.println(F("Admin window closed"));}else if(k=='P'){if(nexusApCredentialValid(apPassword.c_str(),apPassword.length())){Serial.println(F("NEXUS AP credential (explicit local USB request):"));Serial.println(apPassword);}else Serial.println(F("AP credential unavailable or invalid"));}else events.push({Event::Key,uint8_t(k)});}Event e;for(unsigned i=0;i<4&&events.pop(e);++i){if(e.kind==Event::Key)handleKey(char(e.value));}dns.processNextRequest();server.handleClient();scheduler.run(millis());yield();}
